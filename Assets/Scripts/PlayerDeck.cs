@@ -10,6 +10,8 @@ public class PlayerDeck : MonoBehaviour
     public List<SkateCard> deck = new List<SkateCard>();
     public static List<SkateCard> staticDeck = new List<SkateCard>();
 
+    
+
     public GameObject cardInDeck1;
     public GameObject cardInDeck2;
     public GameObject cardInDeck3;
@@ -26,9 +28,9 @@ public class PlayerDeck : MonoBehaviour
         x = 0;
         deckSize = 40;
 
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < deckSize; i++)
         {
-            x = Random.Range(0, 22);
+            x = Random.Range(0, 17);
             deck[i] = SkateCardDataBase.skateCardList[x];
         }
 
