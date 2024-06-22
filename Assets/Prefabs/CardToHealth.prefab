@@ -87,9 +87,9 @@ GameObject:
   - component: {fileID: 7520357008804466885}
   - component: {fileID: 3546997895843365006}
   - component: {fileID: 2698504111762342306}
-  - component: {fileID: 4934589038745673639}
   - component: {fileID: 3724265520274219908}
   - component: {fileID: -6144120339087474155}
+  - component: {fileID: -2006771192695377184}
   m_Layer: 5
   m_Name: CardToHealth
   m_TagString: LetterHealth
@@ -156,73 +156,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!114 &4934589038745673639
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7507660775516042278}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fc690cff1445e4c4b8908b4c41ffbf2a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  cardDisplay:
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  - id: 0
-    spriteImage: {fileID: 0}
-  cardDisplayId: 0
-  id: 0
-  spriteImage: {fileID: 0}
-  artImage: {fileID: 8409324522691679652}
-  cardBack: 0
-  Hand: {fileID: 0}
-  numberOfCardsInDeck: 0
-  CardToHealth: {fileID: 0}
 --- !u!114 &3724265520274219908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -250,6 +183,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   letterHealth: {fileID: 0}
   LetterCard: {fileID: 7507660775516042278}
+--- !u!114 &-2006771192695377184
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7507660775516042278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc963b27d48dfa74f93e7dd36669011d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  cardDisplay:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  cardDisplayId: 0
+  id: 0
+  letterImage: {fileID: 0}
+  artImage: {fileID: 0}
+  cardBack: 0
+  Health: {fileID: 0}
+  numberOfCardsInLetterDeck: 0
 --- !u!1 &8704054028329820128
 GameObject:
   m_ObjectHideFlags: 0

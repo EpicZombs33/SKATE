@@ -25,6 +25,8 @@ public class LetterDeck : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        staticDeck = deck;
+
         x = 0;
         deckSize = 5;
 
@@ -53,4 +55,5 @@ public class LetterDeck : MonoBehaviour
             Instantiate(CardToHealth, transform.position, transform.rotation);
         }
     }
+
 }

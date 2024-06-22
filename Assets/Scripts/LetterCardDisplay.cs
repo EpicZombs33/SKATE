@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public class LetterCardDisplay : MonoBehaviour
 {
@@ -8,7 +10,7 @@ public class LetterCardDisplay : MonoBehaviour
     public int cardDisplayId;
 
     public int id;
-    //public Sprite spriteImage;
+    public Sprite letterImage;
     //public Image artImage;
 
     public bool cardBack;
@@ -29,8 +31,8 @@ public class LetterCardDisplay : MonoBehaviour
     void Update()
     {
         id = cardDisplay[0].id;
-        //spriteImage = cardDisplay[0].spriteImage;
-        //artImage.sprite = spriteImage;
+        letterImage = cardDisplay[0].letterImage;
+        //artImage.sprite = letterImage;
 
         Health = GameObject.Find("Letter Health Panel");
         if(this.transform.parent == Health.transform.parent)
