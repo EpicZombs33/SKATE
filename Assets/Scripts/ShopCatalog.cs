@@ -83,7 +83,7 @@ public static class ShopCatalog
         new ShopItem("deck_graffiti", "Graffiti", ShopCategory.Deck, 500,  new Color(0.90f, 0.25f, 0.55f)),
         new ShopItem("deck_blaze",    "Blaze",    ShopCategory.Deck, 500,  new Color(0.85f, 0.35f, 0.05f)),
         new ShopItem("deck_bloom",    "Bloom",    ShopCategory.Deck, 400,  new Color(0.25f, 0.85f, 0.75f)),
-        new ShopItem("deck_neon",     "Neon",     ShopCategory.Deck, 700,  new Color(0.05f, 0.85f, 0.95f)),
+        new ShopItem("deck_neon_green", "Neon",     ShopCategory.Deck, 700,  new Color(0.05f, 0.85f, 0.95f)),
         new ShopItem("deck_gold",     "Gold",     ShopCategory.Deck, 1300, new Color(0.90f, 0.75f, 0.18f)),
         new ShopItem("deck_camo",     "Camo",     ShopCategory.Deck, 500,  new Color(0.35f, 0.42f, 0.20f)),
         new ShopItem("deck_tide",     "Tide",     ShopCategory.Deck, 600,  new Color(0.25f, 0.55f, 0.85f)),

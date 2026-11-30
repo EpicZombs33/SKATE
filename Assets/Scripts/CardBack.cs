@@ -15,13 +15,13 @@ public class CardBack : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (CardDisplay.staticCardback == true)
+      /*  if (CardDisplay.staticCardback == true)
         {
             cardBack.SetActive(true);
         }
         else
         {
             cardBack.SetActive(false);
-        }
+        }*/
     }
 }
