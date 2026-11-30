@@ -1,0 +1,303 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+/// <summary>
+/// The rules engine for a single card play. PlayCard() decides what a card does:
+/// starting/matching tricks, applying obstacle blocks, recovering letters, special
+/// cards, and the "didn't match the trick → take a letter" penalty. Also tracks the
+/// active trick + obstacle so GameManager and the UI know the board state.
+/// </summary>
+public class TurnManager : MonoBehaviour
+{
+    private GameManager gameManager;
+    private CardData lastTrickPlayed = null;
+    private int blockCharges = 0;          // how many upcoming players are still blocked (Grocery Cart sets 2)
+    private string lastObstaclePlayed = "";
+    private bool usedRecoveryTrick = false;
+    private int lastTrickOriginatorIndex = -1;
+
+    void Start()
+    {
+        gameManager = GameManager.Instance;
+    }
+
+    public void PlayCard(Player player, CardData card)
+    {
+        usedRecoveryTrick = false;
+
+        // Any card that isn't a matching Trick or Safe Card (which cancels the trick)
+        // still costs a letter when an active trick is waiting to be matched.
+        // EXCEPTION: heal cards (Recovery / Recover 3) are bonus actions, not "failed
+        // matches" — without this, the penalty letter cancels out the letter they recover.
+        if (lastTrickPlayed != null &&
+            card.cardType != CardType.Trick &&
+            card.cardName != "Safe Card" &&
+            card.recoveryAmount == 0)
+        {
+            player.GiveLetter();
+            PlayFall(player);
+            Debug.Log(player.playerName + " played " + card.cardName + " without matching trick — gets a letter!");
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " didn't match the trick and gets a letter!");
+            lastTrickPlayed = null;
+            lastTrickOriginatorIndex = -1;
+            if (PlayZoneUI.Instance != null)
+                PlayZoneUI.Instance.ClearPlayZone();
+        }
+
+        // A blocked player's card uses up one block charge (Grocery Cart blocks 2 players).
+        if (blockCharges > 0)
+            ConsumeBlock();
+
+        switch (card.cardType)
+        {
+            case CardType.Trick:    PlayTrickCard(player, card);    break;
+            case CardType.Obstacle: PlayObstacleCard(player, card); break;
+            case CardType.Recovery: PlayRecoveryCard(player, card); break;
+            case CardType.Special:  PlaySpecialCard(player, card);  break;
+        }
+
+        if (AchievementManager.Instance != null)
+            AchievementManager.Instance.OnCardPlayed(player, card);
+
+        // Specials come from the separate special hand (and are never refilled);
+        // everything else comes from the regular 5-card hand.
+        if (card.cardType == CardType.Special)
+            player.specialHand.RemoveCard(card);
+        else
+            player.hand.RemoveCard(card);
+
+        // Count discarded cards (Recovery also discards the required trick card)
+        int discarded = usedRecoveryTrick ? 2 : 1;
+        if (DiscardPileUI.Instance != null)
+            DiscardPileUI.Instance.AddToDiscard(card, discarded);
+
+        FeedbackManager.Instance?.CardPlayed();
+
+        // AI auto-refills its regular hand (human draws manually). Specials are NOT refilled.
+        if (player.isAI && card.cardType != CardType.Special)
+        {
+            gameManager.DrawCard(player);
+            if (usedRecoveryTrick)
+                gameManager.DrawCard(player);
+        }
+
+        // A play can eliminate someone mid-turn (e.g. Gravel hands the next player a letter),
+        // so check for a winner right now — a 1v1 ends the instant the opponent is out,
+        // without the player having to press End Turn.
+        gameManager.CheckWinCondition();
+    }
+
+    // Two trick names "match" if they're identical OR either side is a Wildcard.
+    // The single source of truth used by the human, the AI, and this rules engine.
+    public static bool TricksMatch(string a, string b)
+    {
+        return a == b || a == "Wildcard" || b == "Wildcard";
+    }
+
+    void PlayTrickCard(Player player, CardData card)
+    {
+        // Detect a successful trick match before updating lastTrickPlayed
+        if (lastTrickPlayed != null && TricksMatch(card.cardName, lastTrickPlayed.cardName))
+        {
+            if (AchievementManager.Instance != null)
+                AchievementManager.Instance.OnTrickMatched(player);
+        }
+
+        // Only update the originator when a brand-new trick starts (not a match)
+        if (lastTrickPlayed == null || !TricksMatch(card.cardName, lastTrickPlayed.cardName))
+            lastTrickOriginatorIndex = GameManager.Instance.players.IndexOf(player);
+
+        lastTrickPlayed = card;
+        Debug.Log(player.playerName + " played trick: " + card.cardName);
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.UpdateStatus(player.playerName + " played " + card.cardName + "!");
+
+        if (PlayZoneUI.Instance != null)
+            PlayZoneUI.Instance.UpdateLastPlayed(card);
+    }
+
+    void PlayObstacleCard(Player player, CardData card)
+    {
+        switch (card.cardName)
+        {
+            case "Gravel":
+                // Wipeout — the next player takes a letter (no block).
+                Player victim = gameManager.GetNextActivePlayer();
+                if (victim != null)
+                {
+                    victim.GiveLetter();
+                    PlayFall(victim);
+                    if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+                }
+                Announce(player, card, "the next skater hits the gravel and takes a letter!");
+                return;
+
+            case "Granny Crossing":
+                // The next player loses their whole turn.
+                gameManager.AddSkip(1);
+                Announce(player, card, "the next skater has to wait — they lose their turn!");
+                return;
+
+            case "Grocery Cart":
+                blockCharges = 2;   // blocks the NEXT TWO players
+                break;
+
+            default:                // Work Zone, Police
+                blockCharges = 1;
+                break;
+        }
+
+        lastObstaclePlayed = card.cardName;
+        Debug.Log(player.playerName + " played obstacle: " + card.cardName + " (blockCharges=" + blockCharges + ")");
+
+        if (UIManager.Instance != null)
+            UIManager.Instance.UpdateStatus(player.playerName + " played " + card.cardName + "! " +
+                (blockCharges > 1 ? "The next two players are blocked!" : "Next player is blocked!"));
+
+        if (PlayZoneUI.Instance != null)
+            PlayZoneUI.Instance.ShowObstacle(card.cardName, player.playerName);
+    }
+
+    // Shared status/log line for the immediate-effect obstacles (Gravel, Granny Crossing).
+    void Announce(Player player, CardData card, string what)
+    {
+        Debug.Log(player.playerName + " played " + card.cardName + " — " + what);
+        if (UIManager.Instance != null)
+            UIManager.Instance.UpdateStatus(player.playerName + " played " + card.cardName + " — " + what);
+    }
+
+    void PlayRecoveryCard(Player player, CardData card)
+    {
+        if (player.hand.HasCard(card.requiredTrickCard))
+        {
+            CardData trickCard = player.hand.GetCard(card.requiredTrickCard);
+            player.hand.RemoveCard(trickCard);
+            player.RecoverLetters(card.recoveryAmount);
+            usedRecoveryTrick = true;
+            Debug.Log(player.playerName + " recovered " + card.recoveryAmount + " letter(s)!");
+
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " recovered " + card.recoveryAmount + " letter(s)!");
+        }
+        else
+        {
+            Debug.Log(player.playerName + " doesn't have the required trick card!");
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " can't use that Recovery card!");
+        }
+    }
+
+    void PlaySpecialCard(Player player, CardData card)
+    {
+        if (card.cardName == "Recover 3")
+        {
+            player.RecoverLetters(3);
+            Debug.Log(player.playerName + " used Recover 3!");
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " recovered 3 letters!");
+        }
+        else if (card.cardName == "Safe Card")
+        {
+            // Cancels the active trick — the player who used Safe Card avoids getting a letter
+            lastTrickPlayed = null;
+            Debug.Log(player.playerName + " used Safe Card! Trick cancelled!");
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " played Safe Card! Trick cancelled!");
+            if (PlayZoneUI.Instance != null)
+                PlayZoneUI.Instance.ClearPlayZone();
+        }
+        else if (card.cardName == "Break the Law")
+        {
+            // Validation (Police-only) is enforced before PlayCard is called (in AIPlayer/HandUIManager).
+            // By the time we reach here the block is already cleared, so just log success.
+            Debug.Log(player.playerName + " used Break the Law! Police countered!");
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " used Break the Law! Police cancelled!");
+        }
+        else if (card.cardName == "Swap")
+        {
+            DoSwap(player);
+        }
+    }
+
+    // Swap card — trade the player's regular hand with a random active opponent's.
+    // Special hands and letters are NOT swapped.
+    void DoSwap(Player player)
+    {
+        List<Player> opponents = gameManager.players.FindAll(p => p != player && !p.isEliminated);
+        if (opponents.Count == 0)
+        {
+            if (UIManager.Instance != null)
+                UIManager.Instance.UpdateStatus(player.playerName + " played Swap, but there's no one to swap with!");
+            return;
+        }
+
+        Player target = opponents[Random.Range(0, opponents.Count)];
+
+        // Swap the regular-hand card lists (specials stay with their owner)
+        List<CardData> tmp = player.hand.hand;
+        player.hand.hand = target.hand.hand;
+        target.hand.hand = tmp;
+
+        Debug.Log(player.playerName + " swapped hands with " + target.playerName + "!");
+        if (UIManager.Instance != null)
+            UIManager.Instance.UpdateStatus(player.playerName + " swapped hands with " + target.playerName + "!");
+
+        // Refresh both sides' hand UI
+        if (HandUIManager.Instance != null) HandUIManager.Instance.RefreshHand();
+        if (AIHandUI.Instance != null)      AIHandUI.Instance.RefreshAIHands();
+    }
+
+    public void TakeLetterInstead(Player player)
+    {
+        SoundManager.Instance?.PlayLetterReceived();
+        player.GiveLetter();
+        PlayFall(player);
+        lastTrickPlayed = null;
+        Debug.Log(player.playerName + " got letter: " + player.GetLetterProgress());
+
+        if (player.isEliminated)
+            Debug.Log(player.playerName + " has been eliminated!");
+
+        if (PlayZoneUI.Instance != null)
+            PlayZoneUI.Instance.ClearPlayZone();
+    }
+
+    // A skater "falls" whenever they take a letter (a missed trick)
+    void PlayFall(Player player)
+    {
+        // Only shake the on-screen letter tracker for the human — it's the human's tracker,
+        // so it shouldn't jolt when an AI misses (especially after the human is already out).
+        if (!player.isAI)
+            FeedbackManager.Instance?.LetterTaken();
+
+        if (TrickAnimationUI.Instance == null) return;
+        string clip = (Random.value < 0.5f) ? "fall back" : "fall front";
+        TrickAnimationUI.Instance.PlayEvent(clip, player.playerName.ToUpper() + "\nMISSED!");
+    }
+
+    public bool IsNextPlayerBlocked() => blockCharges > 0;
+    public string GetLastObstacle() => lastObstaclePlayed;
+
+    /// <summary>Fully clear the block (used when a block is countered/cancelled).</summary>
+    public void ClearBlock()
+    {
+        blockCharges = 0;
+        lastObstaclePlayed = "";
+        if (PlayZoneUI.Instance != null)
+            PlayZoneUI.Instance.ClearObstacle();
+    }
+
+    /// <summary>Use up one block charge. Grocery Cart sets 2, so it takes two turns to clear.</summary>
+    public void ConsumeBlock()
+    {
+        if (blockCharges > 0) blockCharges--;
+        if (blockCharges <= 0) ClearBlock();
+    }
+
+    public CardData GetLastTrickPlayed() => lastTrickPlayed;
+    public int GetLastTrickOriginatorIndex() => lastTrickOriginatorIndex;
+    public void ClearLastTrick() { lastTrickPlayed = null; lastTrickOriginatorIndex = -1; }
+}

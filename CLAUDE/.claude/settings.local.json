@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__visualize__show_widget",
+      "Bash(rm \"C:/Users/stone/OneDrive - Full Sail University/Desktop/SKATE UNITY MOBILE/SKATE/Assets/Resources/DeckGraphics/neon_green.png.meta\" && echo \"Removed stale meta — Unity will regenerate it\")"
+    ]
+  }
+}

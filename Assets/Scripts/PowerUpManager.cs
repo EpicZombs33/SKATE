@@ -1,0 +1,166 @@
+using UnityEngine;
+using TMPro;
+
+/// <summary>
+/// In-game power-up bar logic. Each button calls one of the Use* methods, which
+/// checks it's the human's turn, consumes one from the shop stash, and applies it.
+/// The bar labels show live counts.
+///
+///   Extra Draw   — draw one bonus card now
+///   Hand Reroll  — discard your hand and draw a fresh 5
+///   Peek         — reveal a random opponent's hand
+///   Skip Turn    — the next player loses their turn
+///   Letter Shield— blocks the next letter you'd receive
+/// </summary>
+public class PowerUpManager : MonoBehaviour
+{
+    [Header("Fold / unfold (assigned by the builder)")]
+    public GameObject powerUpsPanel;   // the grid of 5 buttons — shown/hidden by the toggle
+    public TMP_Text   toggleLabel;     // text on the toggle button
+
+    [Header("Button count labels (assigned by the builder)")]
+    public TMP_Text drawLabel;
+    public TMP_Text rerollLabel;
+    public TMP_Text peekLabel;
+    public TMP_Text skipLabel;
+    public TMP_Text shieldLabel;
+
+    bool expanded = false;
+
+    void Start()
+    {
+        if (powerUpsPanel != null) powerUpsPanel.SetActive(false); // start folded
+        UpdateToggleLabel();
+        RefreshBar();
+    }
+
+    void OnEnable()    { ShopInventory.OnChanged += RefreshBar; }
+    void OnDisable()   { ShopInventory.OnChanged -= RefreshBar; }
+
+    // ── Fold / unfold ─────────────────────────────────────────────
+    public void Toggle()
+    {
+        expanded = !expanded;
+        if (powerUpsPanel != null) powerUpsPanel.SetActive(expanded);
+        UpdateToggleLabel();
+        if (expanded) RefreshBar();
+    }
+
+    void UpdateToggleLabel()
+    {
+        if (toggleLabel != null)
+            toggleLabel.text = expanded ? "POWER-UPS  -" : "POWER-UPS  +";
+    }
+
+    // ── Button handlers ───────────────────────────────────────────
+    public void UseExtraDraw()
+    {
+        if (!Ready("pu_draw")) return;
+        ShopInventory.UseConsumable("pu_draw");
+        Player human = GameManager.Instance.players[0];
+        GameManager.Instance.DrawCard(human);
+        HandUIManager.Instance.RefreshHand();
+        UIManager.Instance.UpdateStatus("Extra Draw! Drew a bonus card.");
+        RefreshBar();
+        OnActivated();
+    }
+
+    public void UseReroll()
+    {
+        if (!Ready("pu_reroll")) return;
+        ShopInventory.UseConsumable("pu_reroll");
+        Player human = GameManager.Instance.players[0];
+        human.hand.hand.Clear();
+        for (int i = 0; i < 5 && GameManager.Instance.DrawPileCount > 0; i++)
+            GameManager.Instance.DrawCard(human);
+        HandUIManager.Instance.RefreshHand();
+        UIManager.Instance.UpdateStatus("Hand Reroll! Fresh cards.");
+        RefreshBar();
+        OnActivated();
+    }
+
+    public void UsePeek()
+    {
+        if (!Ready("pu_peek")) return;
+
+        Player target = null;
+        var players = GameManager.Instance.players;
+        for (int i = 1; i < players.Count; i++)
+            if (!players[i].isEliminated) { target = players[i]; break; }
+
+        if (target == null) { UIManager.Instance.UpdateStatus("No opponents left to peek at."); return; }
+
+        ShopInventory.UseConsumable("pu_peek");
+        string cards = "";
+        foreach (CardData c in target.hand.hand)
+            cards += (cards.Length > 0 ? ", " : "") + c.cardName;
+        UIManager.Instance.UpdateStatus("PEEK — " + target.playerName + "'s hand: " + cards);
+        RefreshBar();
+        OnActivated();
+    }
+
+    public void UseSkip()
+    {
+        if (!Ready("pu_skip")) return;
+        ShopInventory.UseConsumable("pu_skip");
+        GameManager.Instance.AddSkip(1);
+        UIManager.Instance.UpdateStatus("Skip Turn armed — the next player loses their turn!");
+        RefreshBar();
+        OnActivated();
+    }
+
+    public void UseShield()
+    {
+        if (!Ready("pu_shield")) return;
+        ShopInventory.UseConsumable("pu_shield");
+        GameManager.Instance.players[0].shieldCharges++;
+        UIManager.Instance.UpdateStatus("Letter Shield up — your next letter is blocked!");
+        RefreshBar();
+        OnActivated();
+    }
+
+    // ── Shared hook after any power-up activates ─────────────────
+    void OnActivated()
+    {
+        FeedbackManager.Instance?.PowerUpUsed();
+        AchievementManager.Instance?.OnPowerUpUsed();
+        DailyManager.Instance?.OnPowerUpUsed();
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────
+    bool Ready(string id)
+    {
+        GameManager gm = GameManager.Instance;
+        if (gm == null || gm.gameOver) return false;
+
+        if (gm.GetCurrentPlayer() != gm.players[0])
+        {
+            UIManager.Instance?.UpdateStatus("Power-ups can only be used on your turn.");
+            return false;
+        }
+        if (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+            return false;
+
+        if (ShopInventory.GetCount(id) <= 0)
+        {
+            UIManager.Instance?.UpdateStatus("You don't have that power-up — buy it in the shop.");
+            return false;
+        }
+        return true;
+    }
+
+    public void RefreshBar()
+    {
+        SetLabel(drawLabel,   "DRAW",   "pu_draw");
+        SetLabel(rerollLabel, "REROLL", "pu_reroll");
+        SetLabel(peekLabel,   "PEEK",   "pu_peek");
+        SetLabel(skipLabel,   "SKIP",   "pu_skip");
+        SetLabel(shieldLabel, "SHIELD", "pu_shield");
+    }
+
+    void SetLabel(TMP_Text label, string name, string id)
+    {
+        if (label != null)
+            label.text = name + "\n<size=60%>x" + ShopInventory.GetCount(id) + "</size>";
+    }
+}

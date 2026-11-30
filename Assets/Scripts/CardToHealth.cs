@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class CardToHealth : MonoBehaviour
 {
-    public GameObject letterHealth;
+    public GameObject letterHealthPanel;
     public GameObject LetterCard;
 
     // Start is called before the first frame update
@@ -16,7 +16,7 @@ public class CardToHealth : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        letterHealth = GameObject.Find("Letter Health Panel");
+        letterHealthPanel = GameObject.Find("Letter Health Panel");
         LetterCard.transform.SetParent(LetterCard.transform);
         LetterCard.transform.localScale = Vector3.one;
         LetterCard.transform.position = new Vector3(transform.position.x, transform.position.y, -48);

@@ -1,0 +1,395 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// The heart of a match. Owns the player list, the draw pile, whose turn it is, and
+/// win/elimination logic. Sets up the game, deals cards, advances turns (including the
+/// Skip power-up and 1v1 repeat-turn), tracks finishing order, and pays out Skate
+/// Tokens by placement. Singleton — reachable anywhere via GameManager.Instance.
+/// </summary>
+public class GameManager : MonoBehaviour
+{
+    public static GameManager Instance;
+
+    private DeckManager deckManager = new DeckManager();
+    public List<Player> players = new List<Player>();
+    private List<CardData> drawPile = new List<CardData>();
+    private int currentPlayerIndex = 0;
+    public TurnManager turnManager;
+    public AIPlayer aiPlayer;
+    public bool gameOver = false;
+
+    // When true, EndTurn goes back to the previous active player instead of advancing
+    private bool repeatCurrentTurn = false;
+
+    // Skip Turn power-up: how many upcoming players to skip on the next advance(s).
+    private int skipNextCount = 0;
+    public void AddSkip(int n = 1) { skipNextCount += n; }
+
+    // Order players are eliminated in (first out = LAST place). Drives placement payouts.
+    private List<Player> eliminationOrder = new List<Player>();
+    public int LastPlace { get; private set; }
+    public int LastCoinsEarned { get; private set; }
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    void Start()
+    {
+        SetupGame();
+        AchievementManager.Instance?.OnGameStart();
+    }
+
+    void SetupGame()
+    {
+        players.Add(new Player("You"));
+        players.Add(new Player("AI 1", true));
+        players.Add(new Player("AI 2", true));
+        players.Add(new Player("AI 3", true));
+
+        // AI behavior scales with the difficulty chosen on the main menu.
+        // Within each difficulty the 3 AIs still differ slightly so matches feel varied.
+        ApplyDifficulty();
+
+        deckManager.BuildDeck();
+        drawPile = deckManager.deck;
+        ShuffleDeck();
+
+        foreach (Player p in players)
+            for (int i = 0; i < 5; i++)
+                DrawCard(p);
+
+        DealSpecialCards();
+
+        SoundManager.Instance?.PlayGameStart();
+
+        Debug.Log("Game Started! It is " + GetCurrentPlayer().playerName + "'s turn.");
+
+        if (HandUIManager.Instance != null)  HandUIManager.Instance.RefreshHand();
+        if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+        if (DrawPileUI.Instance != null)      DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+        if (AIHandUI.Instance != null)        AIHandUI.Instance.RefreshAIHands();
+        if (UIManager.Instance != null)       UIManager.Instance.SetPlayerTurn(true);
+    }
+
+    // Maps the chosen difficulty onto the AI's two behavior knobs:
+    //   aiAggression  (per AI)  — how often it blocks, hoards letters, hunts kills
+    //   mistakeChance (global)  — how often an AI fumbles a trick it could have matched
+    void ApplyDifficulty()
+    {
+        switch (GameSettings.Difficulty)
+        {
+            case Difficulty.Easy:
+                players[1].aiAggression = 0.30f;
+                players[2].aiAggression = 0.20f;
+                players[3].aiAggression = 0.15f;
+                if (aiPlayer != null) aiPlayer.mistakeChance = 0.40f; // fumbles a lot
+                break;
+
+            case Difficulty.Hard:
+                players[1].aiAggression = 0.95f;
+                players[2].aiAggression = 0.85f;
+                players[3].aiAggression = 0.80f;
+                if (aiPlayer != null) aiPlayer.mistakeChance = 0.02f; // almost never fumbles
+                break;
+
+            case Difficulty.Impossible:
+                players[1].aiAggression = 1.0f;
+                players[2].aiAggression = 1.0f;
+                players[3].aiAggression = 1.0f;
+                if (aiPlayer != null) aiPlayer.mistakeChance = 0.0f;  // perfect play, never fumbles
+                break;
+
+            default: // Medium — the original balanced personalities
+                players[1].aiAggression = 0.85f;
+                players[2].aiAggression = 0.55f;
+                players[3].aiAggression = 0.30f;
+                if (aiPlayer != null) aiPlayer.mistakeChance = 0.15f;
+                break;
+        }
+
+        Debug.Log("Difficulty set to " + GameSettings.Difficulty +
+                  (aiPlayer != null ? " (mistakeChance=" + aiPlayer.mistakeChance + ")" : ""));
+    }
+
+    // Deal each player their starting special cards into their separate special hand.
+    // 2 each normally, 3 each in a 1v1. Specials are never drawn again after this.
+    void DealSpecialCards()
+    {
+        List<CardData> pool = deckManager.BuildSpecialPool();
+
+        // Shuffle the pool so each player's specials are random
+        for (int i = 0; i < pool.Count; i++)
+        {
+            int r = Random.Range(i, pool.Count);
+            CardData tmp = pool[i]; pool[i] = pool[r]; pool[r] = tmp;
+        }
+
+        int perPlayer = (players.Count == 2) ? 3 : 2;   // 1v1 gets an extra special
+        int idx = 0;
+        foreach (Player p in players)
+            for (int i = 0; i < perPlayer && idx < pool.Count; i++)
+                p.specialHand.AddCard(pool[idx++]);
+    }
+
+    public Player GetCurrentPlayer() => players[currentPlayerIndex];
+
+    // The next non-eliminated player after the current one (who will act next).
+    public Player GetNextActivePlayer()
+    {
+        for (int i = 1; i <= players.Count; i++)
+        {
+            Player c = players[(currentPlayerIndex + i) % players.Count];
+            if (!c.isEliminated) return c;
+        }
+        return null;
+    }
+
+    public int DrawPileCount => drawPile.Count;
+
+    public bool IsOneVOne() => GetActivePlayers().Count == 2;
+
+    // Call this before EndTurn when a 1v1 trick is matched — the trick originator goes again
+    public void SetRepeatTurn() { repeatCurrentTurn = true; }
+
+    public void DrawCard(Player player)
+    {
+        if (drawPile.Count == 0) return;
+
+        CardData card = drawPile[0];
+        drawPile.RemoveAt(0);
+        player.hand.AddCard(card);
+
+        if (DrawPileUI.Instance != null)
+            DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+        if (AIHandUI.Instance != null)
+            AIHandUI.Instance.RefreshAIHands();
+    }
+
+    void ShuffleDeck()
+    {
+        for (int i = 0; i < drawPile.Count; i++)
+        {
+            int r = Random.Range(i, drawPile.Count);
+            CardData temp = drawPile[i];
+            drawPile[i] = drawPile[r];
+            drawPile[r] = temp;
+        }
+    }
+
+    public List<Player> GetActivePlayers()
+    {
+        return players.FindAll(p => !p.isEliminated);
+    }
+
+    public void EndTurn()
+    {
+        if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+        if (AIHandUI.Instance != null)        AIHandUI.Instance.RefreshAIHands();
+
+        RecordEliminations();
+
+        if (gameOver) return;
+
+        List<Player> active = GetActivePlayers();
+        if (active.Count <= 1)
+        {
+            CheckWinCondition();
+            return;
+        }
+
+        // 1v1 trick matched: go back to the player who threw the original trick
+        if (repeatCurrentTurn)
+        {
+            repeatCurrentTurn = false;
+            do
+            {
+                currentPlayerIndex = (currentPlayerIndex - 1 + players.Count) % players.Count;
+            }
+            while (players[currentPlayerIndex].isEliminated);
+
+            // Trick has gone all the way around — clear it so the originator plays freely
+            turnManager.ClearLastTrick();
+
+            Player repeatPlayer = GetCurrentPlayer();
+            Debug.Log(repeatPlayer.playerName + " goes again! (1v1 trick matched)");
+
+            if (repeatPlayer.isAI)
+            {
+                if (UIManager.Instance != null) UIManager.Instance.SetPlayerTurn(false);
+                aiPlayer.TakeTurn(repeatPlayer);
+            }
+            else
+            {
+                if (HandUIManager.Instance != null) HandUIManager.Instance.RefreshHand();
+                if (UIManager.Instance != null)
+                {
+                    UIManager.Instance.SetPlayerTurn(true);
+                    UIManager.Instance.UpdateStatus("Your trick was matched! You go again — play a card.");
+                }
+            }
+
+            CheckWinCondition();
+            return;
+        }
+
+        // Normal turn advance — skip eliminated players
+        int attempts = 0;
+        do
+        {
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.Count;
+            attempts++;
+            if (attempts > players.Count) break;
+        }
+        while (players[currentPlayerIndex].isEliminated);
+
+        // Skip Turn power-up: jump past the next active player(s)
+        while (skipNextCount > 0 && GetActivePlayers().Count > 1)
+        {
+            skipNextCount--;
+            Debug.Log("Skip power-up: " + GetCurrentPlayer().playerName + " loses a turn.");
+            int safety = 0;
+            do
+            {
+                currentPlayerIndex = (currentPlayerIndex + 1) % players.Count;
+                safety++;
+                if (safety > players.Count) break;
+            }
+            while (players[currentPlayerIndex].isEliminated);
+        }
+
+        // If the trick has gone all the way around back to the originator, clear it
+        if (turnManager.GetLastTrickPlayed() != null &&
+            currentPlayerIndex == turnManager.GetLastTrickOriginatorIndex())
+        {
+            turnManager.ClearLastTrick();
+            Debug.Log("Trick completed the full round — cleared!");
+        }
+
+        Player current = GetCurrentPlayer();
+        Debug.Log("It is now " + current.playerName + "'s turn.");
+
+        if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+
+        // Walking into an active obstacle — show this player hitting it
+        if (turnManager.IsNextPlayerBlocked() && TrickAnimationUI.Instance != null)
+            TrickAnimationUI.Instance.PlayEvent("hit obstacle", current.playerName.ToUpper() + "\nBLOCKED!");
+
+        if (current.isAI)
+        {
+            if (UIManager.Instance != null) UIManager.Instance.SetPlayerTurn(false);
+            aiPlayer.TakeTurn(current);
+        }
+        else
+        {
+            if (UIManager.Instance != null) UIManager.Instance.SetPlayerTurn(true);
+        }
+
+        CheckWinCondition();
+    }
+
+    // Append any newly-eliminated players to the order, and drop any that recovered
+    // back from the brink before being out for good.
+    void RecordEliminations()
+    {
+        foreach (Player p in players)
+        {
+            if (p.isEliminated && !eliminationOrder.Contains(p))
+                eliminationOrder.Add(p);
+            else if (!p.isEliminated && eliminationOrder.Contains(p))
+                eliminationOrder.Remove(p);
+        }
+    }
+
+    // 1 = winner (last standing). First player eliminated = last place.
+    int GetPlace(Player p)
+    {
+        if (!p.isEliminated) return 1;
+        int i = eliminationOrder.IndexOf(p);
+        if (i < 0) return players.Count;
+        return players.Count - i;
+    }
+
+    // Placement payout — grindy curve with a small consolation so players always
+    // inch forward (base: 1st 30, 2nd 12, 3rd 4, last 2). The base is then scaled
+    // by difficulty so harder games pay out more (see DifficultyPayoutMultiplier).
+    int CoinsForPlace(int place)
+    {
+        int baseCoins;
+        switch (place)
+        {
+            case 1:  baseCoins = 30; break;
+            case 2:  baseCoins = 12; break;
+            case 3:  baseCoins = 4;  break;
+            default: baseCoins = 2;  break;
+        }
+        return Mathf.RoundToInt(baseCoins * DifficultyPayoutMultiplier());
+    }
+
+    // Tougher AI = bigger reward. Easy < Medium < Hard, so picking a harder
+    // difficulty on the menu means every placement pays more Skate Tokens.
+    float DifficultyPayoutMultiplier()
+    {
+        switch (GameSettings.Difficulty)
+        {
+            case Difficulty.Easy:       return 1.0f;
+            case Difficulty.Hard:       return 2.0f;
+            case Difficulty.Impossible: return 3.0f;
+            default:                    return 1.5f;  // Medium
+        }
+    }
+
+    public void CheckWinCondition()
+    {
+        if (gameOver) return;
+
+        RecordEliminations();
+
+        List<Player> active = GetActivePlayers();
+        if (active.Count == 1)
+        {
+            gameOver = true;
+            string winner = active[0].playerName;
+            Debug.Log(winner + " wins!");
+
+            // Placement payout for the human (players[0])
+            int place = GetPlace(players[0]);
+            int coins = CoinsForPlace(place);
+            LastPlace = place;
+            LastCoinsEarned = coins;
+            Economy.Add(coins);
+            Debug.Log("You finished place " + place + " — earned " + coins + " coins. Balance: " + Economy.Coins);
+
+            if (TrickAnimationUI.Instance != null)
+                TrickAnimationUI.Instance.PlayEvent("victory", winner.ToUpper() + "\nWINS!");
+
+            FeedbackManager.Instance?.Win();
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.OnGameEnd(active[0]);
+                AchievementManager.Instance.CheckVeteran();
+            }
+
+            if (UIManager.Instance != null)
+            {
+                bool humanWon = active[0] == players[0];
+                if (humanWon) SoundManager.Instance?.PlayWin();
+                else          SoundManager.Instance?.PlayLose();
+
+                UIManager.Instance.UpdateStatus(winner + " WINS!");
+                UIManager.Instance.SetPlayerTurn(false);
+
+                if (MenuManager.Instance != null)
+                    MenuManager.Instance.ShowGameOver(humanWon, winner, place, coins);
+                else
+                    UIManager.Instance.ShowRestartButton();
+            }
+
+            if (LetterTrackerUI.Instance != null)
+                LetterTrackerUI.Instance.UpdateLetters();
+        }
+    }
+}

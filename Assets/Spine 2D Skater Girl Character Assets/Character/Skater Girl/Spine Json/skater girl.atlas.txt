@@ -1,0 +1,468 @@
+
+skater girl.png
+size: 5992,2069
+format: RGBA8888
+filter: Linear,Linear
+repeat: none
+skateboard/board-side
+  rotate: true
+  xy: 5753, 939
+  size: 1128, 139
+  orig: 1128, 139
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-a
+  rotate: false
+  xy: 4579, 1019
+  size: 1172, 483
+  orig: 1172, 483
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-b
+  rotate: false
+  xy: 1829, 338
+  size: 1128, 317
+  orig: 1128, 317
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-c
+  rotate: false
+  xy: 2193, 657
+  size: 1172, 501
+  orig: 1172, 501
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-d
+  rotate: false
+  xy: 4579, 1504
+  size: 1172, 563
+  orig: 1172, 563
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-e
+  rotate: false
+  xy: 3367, 543
+  size: 1172, 501
+  orig: 1172, 501
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-f
+  rotate: false
+  xy: 1829, 19
+  size: 1128, 317
+  orig: 1128, 317
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-g
+  rotate: false
+  xy: 4541, 534
+  size: 1172, 483
+  orig: 1172, 483
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-h
+  rotate: false
+  xy: 2, 22
+  size: 1172, 563
+  orig: 1172, 563
+  offset: 0, 0
+  index: -1
+skateboard/skateboard-horizontal-a
+  rotate: false
+  xy: 4945, 247
+  size: 425, 285
+  orig: 425, 285
+  offset: 0, 0
+  index: -1
+skateboard/wheel-side
+  rotate: false
+  xy: 4607, 93
+  size: 200, 201
+  orig: 201, 201
+  offset: 1, 0
+  index: -1
+skater girl/arm l
+  rotate: true
+  xy: 1072, 650
+  size: 216, 633
+  orig: 216, 633
+  offset: 0, 0
+  index: -1
+skater girl/arm r
+  rotate: true
+  xy: 3357, 325
+  size: 216, 633
+  orig: 216, 633
+  offset: 0, 0
+  index: -1
+skater girl/body
+  rotate: false
+  xy: 2959, 138
+  size: 396, 517
+  orig: 396, 517
+  offset: 0, 0
+  index: -1
+skater girl/cap
+  rotate: false
+  xy: 2193, 1160
+  size: 1305, 907
+  orig: 1305, 907
+  offset: 0, 0
+  index: -1
+skater girl/collar back
+  rotate: true
+  xy: 5894, 1732
+  size: 192, 91
+  orig: 192, 91
+  offset: 0, 0
+  index: -1
+skater girl/ear
+  rotate: false
+  xy: 3974, 26
+  size: 264, 285
+  orig: 264, 285
+  offset: 0, 0
+  index: -1
+skater girl/eyeball-l
+  rotate: true
+  xy: 5532, 22
+  size: 121, 157
+  orig: 121, 157
+  offset: 0, 0
+  index: -1
+skater girl/eyeball-r
+  rotate: false
+  xy: 4383, 92
+  size: 222, 202
+  orig: 222, 202
+  offset: 0, 0
+  index: -1
+skater girl/eyebrow l
+  rotate: false
+  xy: 5117, 61
+  size: 118, 66
+  orig: 118, 66
+  offset: 0, 0
+  index: -1
+skater girl/eyebrow r
+  rotate: true
+  xy: 2144, 744
+  size: 122, 47
+  orig: 122, 47
+  offset: 0, 0
+  index: -1
+skater girl/face hair
+  rotate: false
+  xy: 1530, 13
+  size: 297, 635
+  orig: 297, 635
+  offset: 0, 0
+  index: -1
+skater girl/front hair
+  rotate: false
+  xy: 1176, 4
+  size: 352, 644
+  orig: 352, 644
+  offset: 0, 0
+  index: -1
+skater girl/hair back
+  rotate: false
+  xy: 1072, 868
+  size: 1119, 1199
+  orig: 1119, 1199
+  offset: 0, 0
+  index: -1
+skater girl/hair side
+  rotate: false
+  xy: 2, 587
+  size: 1068, 1480
+  orig: 1068, 1480
+  offset: 0, 0
+  index: -1
+skater girl/hand-holding
+  rotate: false
+  xy: 5372, 181
+  size: 193, 101
+  orig: 193, 101
+  offset: 0, 0
+  index: -1
+skater girl/head
+  rotate: true
+  xy: 3500, 1046
+  size: 1021, 1077
+  orig: 1021, 1077
+  offset: 0, 0
+  index: -1
+skater girl/hip
+  rotate: true
+  xy: 5715, 571
+  size: 366, 233
+  orig: 366, 233
+  offset: 0, 0
+  index: -1
+skater girl/jacket l
+  rotate: true
+  xy: 1707, 684
+  size: 182, 435
+  orig: 182, 435
+  offset: 0, 0
+  index: -1
+skater girl/jacket r
+  rotate: true
+  xy: 4494, 296
+  size: 236, 449
+  orig: 236, 449
+  offset: 0, 0
+  index: -1
+skater girl/leg l
+  rotate: true
+  xy: 3992, 313
+  size: 228, 500
+  orig: 228, 500
+  offset: 0, 0
+  index: -1
+skater girl/leg r
+  rotate: true
+  xy: 3357, 103
+  size: 220, 472
+  orig: 220, 472
+  offset: 0, 0
+  index: -1
+skater girl/mouth a
+  rotate: false
+  xy: 3687, 27
+  size: 129, 74
+  orig: 129, 74
+  offset: 0, 0
+  index: -1
+skater girl/mouth b
+  rotate: false
+  xy: 2959, 24
+  size: 251, 112
+  orig: 251, 112
+  offset: 0, 0
+  index: -1
+skater girl/mouth c
+  rotate: true
+  xy: 3212, 44
+  size: 92, 139
+  orig: 93, 139
+  offset: 1, 0
+  index: -1
+skater girl/mouth d
+  rotate: true
+  xy: 4674, 7
+  size: 84, 98
+  orig: 84, 98
+  offset: 0, 0
+  index: -1
+skater girl/mouth e
+  rotate: false
+  xy: 5372, 284
+  size: 406, 248
+  orig: 406, 248
+  offset: 0, 0
+  index: -1
+skater girl/mouth f
+  rotate: true
+  xy: 5894, 1554
+  size: 176, 92
+  orig: 176, 92
+  offset: 0, 0
+  index: -1
+skater girl/mouth g
+  rotate: true
+  xy: 5752, 166
+  size: 116, 69
+  orig: 116, 69
+  offset: 0, 0
+  index: -1
+skater girl/neck
+  rotate: false
+  xy: 5780, 293
+  size: 188, 276
+  orig: 188, 276
+  offset: 0, 0
+  index: -1
+skater girl/nose
+  rotate: true
+  xy: 5894, 942
+  size: 73, 92
+  orig: 73, 92
+  offset: 0, 0
+  index: -1
+skater girl/pupil l
+  rotate: true
+  xy: 4774, 17
+  size: 65, 95
+  orig: 65, 95
+  offset: 0, 0
+  index: -1
+skater girl/pupil r
+  rotate: false
+  xy: 5894, 1926
+  size: 96, 141
+  orig: 96, 141
+  offset: 0, 0
+  index: -1
+skater girl/shoe l
+  rotate: true
+  xy: 3831, 19
+  size: 304, 141
+  orig: 304, 141
+  offset: 0, 0
+  index: -1
+skater girl/shoe l up
+  rotate: true
+  xy: 4809, 84
+  size: 210, 116
+  orig: 210, 116
+  offset: 0, 0
+  index: -1
+skater girl/shoe r
+  rotate: true
+  xy: 4240, 7
+  size: 304, 141
+  orig: 304, 141
+  offset: 0, 0
+  index: -1
+skater girl/shoe r up
+  rotate: false
+  xy: 5117, 129
+  size: 206, 116
+  orig: 206, 116
+  offset: 0, 0
+  index: -1
+vfx/smoke radial/smoke radial_00000
+  rotate: false
+  xy: 4607, 2
+  size: 65, 89
+  orig: 334, 334
+  offset: 134, 106
+  index: -1
+vfx/smoke radial/smoke radial_00001
+  rotate: false
+  xy: 5691, 7
+  size: 151, 136
+  orig: 334, 334
+  offset: 83, 94
+  index: -1
+vfx/smoke radial/smoke radial_00002
+  rotate: true
+  xy: 5325, 2
+  size: 177, 149
+  orig: 334, 334
+  offset: 72, 96
+  index: -1
+vfx/smoke radial/smoke radial_00003
+  rotate: false
+  xy: 4927, 100
+  size: 188, 145
+  orig: 334, 334
+  offset: 74, 107
+  index: -1
+vfx/smoke radial/smoke radial_00004
+  rotate: false
+  xy: 5567, 145
+  size: 183, 137
+  orig: 334, 334
+  offset: 73, 121
+  index: -1
+vfx/smoke radial/smoke radial_00005
+  rotate: true
+  xy: 3367, 1077
+  size: 81, 125
+  orig: 334, 334
+  offset: 76, 128
+  index: -1
+vfx/smoke right/smoke right_00000
+  rotate: false
+  xy: 3367, 1046
+  size: 111, 29
+  orig: 334, 334
+  offset: 33, 160
+  index: -1
+vfx/smoke right/smoke right_00001
+  rotate: true
+  xy: 5476, 18
+  size: 161, 54
+  orig: 334, 334
+  offset: 39, 152
+  index: -1
+vfx/smoke right/smoke right_00002
+  rotate: false
+  xy: 3353, 30
+  size: 179, 71
+  orig: 334, 334
+  offset: 46, 152
+  index: -1
+vfx/smoke right/smoke right_00003
+  rotate: true
+  xy: 5894, 1017
+  size: 177, 76
+  orig: 334, 334
+  offset: 55, 151
+  index: -1
+vfx/smoke right/smoke right_00004
+  rotate: false
+  xy: 4383, 9
+  size: 177, 81
+  orig: 334, 334
+  offset: 60, 149
+  index: -1
+vfx/smoke right/smoke right_00005
+  rotate: true
+  xy: 5894, 1196
+  size: 177, 84
+  orig: 334, 334
+  offset: 64, 148
+  index: -1
+vfx/smoke right/smoke right_00006
+  rotate: true
+  xy: 5894, 1375
+  size: 177, 86
+  orig: 334, 334
+  offset: 67, 147
+  index: -1
+vfx/smoke right/smoke right_00007
+  rotate: false
+  xy: 3534, 11
+  size: 151, 90
+  orig: 334, 334
+  offset: 97, 143
+  index: -1
+vfx/smoke right/smoke right_00008
+  rotate: false
+  xy: 5823, 199
+  size: 103, 92
+  orig: 334, 334
+  offset: 148, 141
+  index: -1
+vfx/smoke right/smoke right_00009
+  rotate: true
+  xy: 5844, 96
+  size: 101, 92
+  orig: 334, 334
+  offset: 152, 140
+  index: -1
+vfx/smoke right/smoke right_00010
+  rotate: true
+  xy: 5237, 33
+  size: 94, 86
+  orig: 334, 334
+  offset: 161, 140
+  index: -1
+vfx/smoke right/smoke right_00011
+  rotate: false
+  xy: 5844, 23
+  size: 91, 71
+  orig: 334, 334
+  offset: 164, 139
+  index: -1
+vfx/smoke right/smoke right_00012
+  rotate: true
+  xy: 1707, 650
+  size: 32, 55
+  orig: 334, 334
+  offset: 224, 139
+  index: -1

@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: d7c3285d7dc10eb409c266b373886d52
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 163121
+  packageName: Skater Girl 2D Character Sprites (Spine)
+  packageVersion: 1.0
+  assetPath: Assets/Spine 2D Skater Girl Character Assets/Character/Skater Girl/PNG
+    Image Sequence/Animation/skater_girl_ollie.anim
+  uploadId: 353268

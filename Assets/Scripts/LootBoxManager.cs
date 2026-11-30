@@ -1,0 +1,59 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Loot Box — spend tokens to win a random cosmetic you don't own yet.
+/// If everything is owned, grants 100 consolation tokens instead.
+/// Call LootBoxManager.Open() and check the returned result.
+/// </summary>
+public static class LootBoxManager
+{
+    public const int Cost = 200;
+
+    public struct OpenResult
+    {
+        public bool consolation;    // true = owned everything, got tokens instead
+        public ShopItem prize;      // the item won (null when consolation)
+        public int consolationAmt;  // tokens given when consolation
+    }
+
+    public static bool CanOpen() => Economy.Coins >= Cost;
+
+    public static OpenResult Open()
+    {
+        if (!Economy.TrySpend(Cost))
+            return new OpenResult { consolation = true, consolationAmt = 0 };
+
+        // Collect all non-free, non-consumable items the player doesn't own yet
+        var candidates = new List<ShopItem>();
+        foreach (ShopItem item in ShopCatalog.All)
+        {
+            if (item.price == 0)    continue;   // skip free defaults
+            if (item.consumable)    continue;   // skip power-ups
+            if (ShopInventory.IsOwned(item)) continue;
+            candidates.Add(item);
+        }
+
+        // Consolation prize — already own everything
+        if (candidates.Count == 0)
+        {
+            int bonus = 100;
+            Economy.Add(bonus);
+            return new OpenResult { consolation = true, consolationAmt = bonus };
+        }
+
+        ShopItem prize = candidates[Random.Range(0, candidates.Count)];
+        ShopInventory.Give(prize.id);
+        ShopInventory.Equip(prize);   // auto-equip the new item
+
+        // Track stat + fire achievements
+        int total = PlayerPrefs.GetInt("stat_lootboxes", 0) + 1;
+        PlayerPrefs.SetInt("stat_lootboxes", total);
+        PlayerPrefs.Save();
+        AchievementManager.Instance?.OnLootBoxOpened(total);
+
+        return new OpenResult { consolation = false, prize = prize };
+    }
+
+    public static int TotalOpened() => PlayerPrefs.GetInt("stat_lootboxes", 0);
+}

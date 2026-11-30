@@ -1,0 +1,394 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+/// <summary>
+/// Manages the human player's hand UI: spawns a card object per held card (with hover
+/// + drag handlers), and validates/resolves what happens when the player plays one
+/// (OnCardSelected). Enforces the turn rules from the player's side — one main card +
+/// an optional Recovery per turn, matching active tricks, drawing back to 5, etc.
+/// </summary>
+public class HandUIManager : MonoBehaviour
+{
+    public static HandUIManager Instance;
+    public GameObject cardPrefab;
+    public Transform handPanel;
+
+    private Player humanPlayer;
+    private List<GameObject> cardObjects = new List<GameObject>();
+
+    // Track what the player has done this turn so we allow Recovery + one main card
+    bool recoveryPlayedThisTurn = false;
+    bool mainCardPlayedThisTurn = false;
+    bool letterTakenThisTurn    = false;
+
+    // True from the instant a play is accepted until the hand UI rebuilds.
+    // Blocks a second play from firing on a stale card during that window
+    // (rapid drag/tap before RefreshHand runs) — the bug that let the same
+    // card be "played" twice and reappear in hand.
+    bool isResolvingPlay = false;
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    void Start()
+    {
+        Invoke("InitHand", 0.1f);
+    }
+
+    void InitHand()
+    {
+        humanPlayer = GameManager.Instance.players[0];
+        RefreshHand();
+    }
+
+    // Called by UIManager when the player's turn begins
+    public void StartPlayerTurn()
+    {
+        recoveryPlayedThisTurn = false;
+        mainCardPlayedThisTurn = false;
+        letterTakenThisTurn    = false;
+        RefreshHand();
+    }
+
+    // Called by UIManager when the human takes a letter, so ending the turn is allowed.
+    public void NotifyLetterTaken()
+    {
+        letterTakenThisTurn = true;
+    }
+
+    // Called by the End Turn button in UIManager
+    public void OnEndTurnClicked()
+    {
+        if (humanPlayer == null)
+            humanPlayer = GameManager.Instance.players[0];
+
+        // Don't accept End Turn while an animation is still on screen.
+        if (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+            return;
+
+        // Must answer an active trick (match it or take a letter) before ending the turn —
+        // you can't skip a trick for free and dump it on the next player.
+        CardData lastTrick = GameManager.Instance.turnManager.GetLastTrickPlayed();
+        if (lastTrick != null && !mainCardPlayedThisTurn)
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus(
+                "Match the " + lastTrick.cardName + " or take a letter before ending your turn!");
+            return;
+        }
+
+        // Can't pass a free turn doing nothing — you must play a card (or take a letter).
+        // Exception: if an obstacle is blocking you, passing is allowed.
+        bool blocked = GameManager.Instance.turnManager.IsNextPlayerBlocked();
+        if (!blocked && !mainCardPlayedThisTurn && !letterTakenThisTurn && !recoveryPlayedThisTurn)
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus("Play a card before ending your turn!");
+            return;
+        }
+
+        // Block ending turn if the player still needs to draw replacement cards
+        int needed = Mathf.Max(0, 5 - humanPlayer.hand.hand.Count);
+        if (needed > 0 && GameManager.Instance.DrawPileCount > 0)
+        {
+            UIManager.Instance.UpdateStatus(
+                "Draw " + needed + " card" + (needed > 1 ? "s" : "") + " from the pile before ending your turn!");
+            return;
+        }
+
+        // If we were blocked and ended the turn without playing anything, use up one
+        // block charge so it doesn't wrongly carry over (and to advance Grocery Cart's
+        // 2-player block to the next player).
+        if (blocked && !mainCardPlayedThisTurn && !recoveryPlayedThisTurn)
+            GameManager.Instance.turnManager.ConsumeBlock();
+
+        recoveryPlayedThisTurn = false;
+        mainCardPlayedThisTurn = false;
+        letterTakenThisTurn    = false;
+        UIManager.Instance.SetPlayerTurn(false);
+        GameManager.Instance.EndTurn();
+    }
+
+    public void RefreshHand()
+    {
+        // The hand UI is now in sync with the data — safe to accept plays again.
+        isResolvingPlay = false;
+
+        if (humanPlayer == null)
+            humanPlayer = GameManager.Instance.players[0];
+        if (handPanel == null || cardPrefab == null) return;
+
+        foreach (GameObject obj in cardObjects)
+            if (obj != null) Destroy(obj);
+        cardObjects.Clear();
+
+        TurnManager tm = GameManager.Instance.turnManager;
+        CardData lastTrick = tm.GetLastTrickPlayed();
+
+        // Only glow playable cards on the human's own turn
+        bool myTurn = !GameManager.Instance.gameOver &&
+                      GameManager.Instance.GetCurrentPlayer() == humanPlayer;
+
+        foreach (CardData card in humanPlayer.hand.hand)
+        {
+            GameObject cardObj = Instantiate(cardPrefab, handPanel);
+            CardDisplay display = cardObj.GetComponent<CardDisplay>();
+            if (display != null)
+            {
+                display.SetCard(card);
+
+                // Highlight cards that can answer the active trick (incl. Wildcards)
+                if (lastTrick != null &&
+                    card.cardType == CardType.Trick &&
+                    TurnManager.TricksMatch(card.cardName, lastTrick.cardName))
+                {
+                    cardObj.transform.localScale = new Vector3(1.1f, 1.1f, 1f);
+                }
+            }
+
+            // Hover/press juice + drag-and-drop + hold-to-enlarge + glow if usable.
+            cardObj.AddComponent<CardHoverEffect>();
+            cardObj.AddComponent<CardDragHandler>();
+            cardObj.AddComponent<CardLongPress>();
+            if (myTurn && IsCardUsable(card)) cardObj.AddComponent<CardGlow>();
+            cardObjects.Add(cardObj);
+        }
+
+        // Special cards (dealt at game start) — shown after the regular hand, never refilled.
+        foreach (CardData card in humanPlayer.specialHand.hand)
+        {
+            GameObject cardObj = Instantiate(cardPrefab, handPanel);
+            CardDisplay display = cardObj.GetComponent<CardDisplay>();
+            if (display != null) display.SetCard(card);
+
+            cardObj.AddComponent<CardHoverEffect>();
+            cardObj.AddComponent<CardDragHandler>();
+            cardObj.AddComponent<CardLongPress>();
+            if (myTurn && IsCardUsable(card)) cardObj.AddComponent<CardGlow>();
+            cardObjects.Add(cardObj);
+        }
+    }
+
+    // Whether the human can legally play this card right now — drives the glow.
+    bool IsCardUsable(CardData card)
+    {
+        TurnManager tm = GameManager.Instance.turnManager;
+        CardData lastTrick = tm.GetLastTrickPlayed();
+        bool blocked = tm.IsNextPlayerBlocked();
+
+        // Already used your main card? Only an unused, valid Recovery is still playable.
+        if (mainCardPlayedThisTurn)
+            return !recoveryPlayedThisTurn && card.cardType == CardType.Recovery &&
+                   humanPlayer.lettersObtained.Count > 0 && humanPlayer.hand.HasCard(card.requiredTrickCard);
+
+        // Specials with conditions
+        if (card.cardName == "Break the Law") return blocked && tm.GetLastObstacle() == "Police";
+        if (card.cardName == "Safe Card")     return lastTrick != null;
+        if (card.cardName == "Recover 3")     return humanPlayer.lettersObtained.Count > 0;
+        if (card.cardName == "Swap")          return true;
+
+        // Recovery needs a letter to recover + the required trick in hand
+        if (card.cardType == CardType.Recovery)
+            return !recoveryPlayedThisTurn && humanPlayer.lettersObtained.Count > 0 &&
+                   humanPlayer.hand.HasCard(card.requiredTrickCard);
+
+        // Blocked by an obstacle: only specials work
+        if (blocked) return card.cardType == CardType.Special;
+
+        // Answering an active trick: only a matching trick (or Wildcard)
+        if (lastTrick != null)
+            return card.cardType == CardType.Trick && TurnManager.TricksMatch(card.cardName, lastTrick.cardName);
+
+        // Free turn: tricks and obstacles are fair game
+        return card.cardType == CardType.Trick || card.cardType == CardType.Obstacle;
+    }
+
+    // Returns true if the card was actually played/accepted, false if rejected.
+    // CardDragHandler uses this to decide whether to snap the card back to the hand.
+    public bool OnCardSelected(CardData card, Vector3 cardWorldPos = default)
+    {
+        if (humanPlayer == null)
+            humanPlayer = GameManager.Instance.players[0];
+
+        // A play is already settling — ignore this one. Without this, a fast
+        // second drag/tap could play a card that the data hand no longer holds.
+        if (isResolvingPlay) return false;
+
+        // Guard against acting on a stale card object. Accept cards from the regular
+        // hand OR the special-card hand.
+        if (card == null ||
+            (!humanPlayer.hand.hand.Contains(card) && !humanPlayer.specialHand.hand.Contains(card)))
+            return false;
+
+        // Only react on the human's own turn — ignore clicks during AI turns or after game over.
+        if (GameManager.Instance.gameOver ||
+            GameManager.Instance.GetCurrentPlayer() != humanPlayer)
+            return false;
+
+        // Wait for the current animation to finish before accepting any play.
+        if (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+            return false;
+
+        // Eliminated players are out — no more cards, even before the turn passes.
+        if (humanPlayer.isEliminated)
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus("You're out — you can't play any more cards.");
+            return false;
+        }
+
+        TurnManager tm = GameManager.Instance.turnManager;
+        CardData lastTrick = tm.GetLastTrickPlayed();
+        bool isBlocked = tm.IsNextPlayerBlocked();
+        bool isOneVOne = GameManager.Instance.IsOneVOne();
+
+        // ── Recovery card ─────────────────────────────────────────────────
+        // Recovery is a separate action — does NOT use the main card slot
+        if (card.cardType == CardType.Recovery)
+        {
+            if (recoveryPlayedThisTurn)
+            {
+                SoundManager.Instance?.PlayCardDenied();
+                UIManager.Instance.UpdateStatus("You already played a Recovery card this turn!");
+                return false;
+            }
+            if (humanPlayer.lettersObtained.Count == 0)
+            {
+                SoundManager.Instance?.PlayCardDenied();
+                UIManager.Instance.UpdateStatus("You have no letters to recover!");
+                return false;
+            }
+            if (!humanPlayer.hand.HasCard(card.requiredTrickCard))
+            {
+                SoundManager.Instance?.PlayCardDenied();
+                UIManager.Instance.UpdateStatus("You need a " + card.requiredTrickCard + " to use this!");
+                return false;
+            }
+
+            if (CardAnimator.Instance != null)
+                CardAnimator.Instance.PlayCard(card, cardWorldPos);
+
+            SoundManager.Instance?.PlayLetterRecovered();
+            tm.PlayCard(humanPlayer, card);
+            LetterTrackerUI.Instance.UpdateLetters();
+            recoveryPlayedThisTurn = true;
+            if (LastPlayedUI.Instance != null)
+                LastPlayedUI.Instance.ShowCard(card, "You");
+
+            if (mainCardPlayedThisTurn)
+                UIManager.Instance.UpdateStatus("Recovery played! Click End Turn when ready.");
+            else
+                UIManager.Instance.UpdateStatus("Recovery played! Now play a card or click End Turn.");
+
+            isResolvingPlay = true;
+            Invoke("DelayedRefresh", 0.1f);
+            return true;
+        }
+
+        // ── Main card (Trick / Obstacle / Special) ─────────────────────────
+        if (mainCardPlayedThisTurn)
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus("You already played a card this turn!");
+            return false;
+        }
+
+        // Blocked by obstacle: only Special cards are allowed
+        if (isBlocked)
+        {
+            if (AchievementManager.Instance != null)
+                AchievementManager.Instance.OnHumanBlocked();
+
+            if (card.cardType == CardType.Trick)
+            {
+                SoundManager.Instance?.PlayPlayerBlocked();
+                UIManager.Instance.UpdateStatus("You're blocked! Play a Special card or click End Turn.");
+                return false;
+            }
+        }
+
+        // Break the Law is only useful against an active Police block — can't waste it.
+        if (card.cardName == "Break the Law" && !(isBlocked && tm.GetLastObstacle() == "Police"))
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus("Break the Law only works against a Police block!");
+            return false;
+        }
+
+        // Safe Card only does something when there's an active trick to cancel — can't waste it.
+        if (card.cardName == "Safe Card" && lastTrick == null)
+        {
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus("No trick to cancel — hold onto your Safe Card!");
+            return false;
+        }
+
+        // Facing an active trick: you must match it (or take a letter / Safe Card).
+        // Applies in 1v1 too — you can't dodge by playing a different trick for free.
+        if (!isBlocked && lastTrick != null && card.cardType == CardType.Trick)
+        {
+            if (!TurnManager.TricksMatch(card.cardName, lastTrick.cardName))
+            {
+                SoundManager.Instance?.PlayCardDenied();
+                UIManager.Instance.UpdateStatus("You must play a " + lastTrick.cardName + " (or a Wildcard) or take a letter!");
+                return false;
+            }
+        }
+
+        // 1v1: matching the trick gives the trick originator another turn
+        bool triggerRepeat = isOneVOne &&
+                             lastTrick != null &&
+                             card.cardType == CardType.Trick &&
+                             TurnManager.TricksMatch(card.cardName, lastTrick.cardName);
+
+        if (CardAnimator.Instance != null)
+            CardAnimator.Instance.PlayCard(card, cardWorldPos);
+
+        if (card.cardType == CardType.Trick)
+        {
+            SoundManager.Instance?.PlayTrickPlayed();
+            if (TrickAnimationUI.Instance != null)
+                TrickAnimationUI.Instance.PlayTrickAnimation(card.cardName, "You");
+        }
+        else
+        {
+            SoundManager.Instance?.PlayCardPlayed();
+        }
+
+        tm.PlayCard(humanPlayer, card);
+        if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+        mainCardPlayedThisTurn = true;
+        if (UIManager.Instance != null) UIManager.Instance.DisableTakeLetter();
+        if (LastPlayedUI.Instance != null)
+            LastPlayedUI.Instance.ShowCard(card, "You");
+
+        // Playing that card may have cost us our final letter (e.g. an unmatched
+        // card while a trick was active) — if so, the turn ends right away.
+        if (humanPlayer.isEliminated)
+        {
+            UIManager.Instance.UpdateStatus("You're out — you spelled S-K-A-T-E!");
+            UIManager.Instance.SetPlayerTurn(false);
+            GameManager.Instance.EndTurn();
+            return true;
+        }
+
+        if (triggerRepeat)
+            GameManager.Instance.SetRepeatTurn();
+
+        if (recoveryPlayedThisTurn)
+            UIManager.Instance.UpdateStatus("Card played! Click End Turn when ready.");
+        else
+            UIManager.Instance.UpdateStatus("Card played! Play a Recovery or click End Turn.");
+
+        isResolvingPlay = true;
+        Invoke("DelayedRefresh", 0.1f);
+        return true;
+    }
+
+    void DelayedRefresh()
+    {
+        RefreshHand();
+    }
+}

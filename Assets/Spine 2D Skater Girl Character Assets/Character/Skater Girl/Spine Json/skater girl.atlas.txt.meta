@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: ec0093dcbc7a3a3498b31746ff68f554
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 163121
+  packageName: Skater Girl 2D Character Sprites (Spine)
+  packageVersion: 1.0
+  assetPath: Assets/Spine 2D Skater Girl Character Assets/Character/Skater Girl/Spine
+    Json/skater girl.atlas.txt
+  uploadId: 353268
