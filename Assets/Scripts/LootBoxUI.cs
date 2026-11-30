@@ -39,6 +39,7 @@ public class LootBoxUI : MonoBehaviour
     {
         if (panel != null)
         {
+            ShowBackdrop();
             panel.SetActive(true);
             panel.transform.SetAsLastSibling();
         }
@@ -48,15 +49,58 @@ public class LootBoxUI : MonoBehaviour
     public void Close()
     {
         if (panel != null) panel.SetActive(false);
+        if (_backdrop != null) _backdrop.SetActive(false);
+    }
+
+    // Full-screen cover behind the panel so the main menu doesn't peek out around it.
+    GameObject _backdrop;
+
+    void ShowBackdrop()
+    {
+        Canvas canvas = panel.GetComponentInParent<Canvas>();
+        if (canvas == null) return;
+        RectTransform canvasRT = canvas.rootCanvas.GetComponent<RectTransform>();
+
+        if (_backdrop == null)
+        {
+            // Lives INSIDE the panel as its first child: drawn behind the panel's text and
+            // buttons, and hidden automatically whenever the panel is hidden.
+            _backdrop = new GameObject("LootBoxBackdrop", typeof(RectTransform), typeof(Image));
+            _backdrop.transform.SetParent(panel.transform, false);
+
+            Image panelImg = panel.GetComponent<Image>();
+            Color c = panelImg != null ? panelImg.color : new Color(0.05f, 0.05f, 0.05f, 1f);
+            c.a = 1f;
+            _backdrop.GetComponent<Image>().color = c;   // also blocks clicks on the menu behind it
+        }
+
+        // Size it to cover the whole screen, whatever size the panel is.
+        RectTransform rt = _backdrop.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = canvasRT.rect.size * 1.5f;
+        rt.position = canvasRT.position;
+        _backdrop.transform.SetAsFirstSibling();
+        _backdrop.SetActive(true);
     }
 
     void Refresh()
     {
-        if (costLabel   != null) costLabel.text   = "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName;
+        UpdateCostLabel();
         if (balanceLabel!= null) balanceLabel.text = "Your balance: " + Economy.Coins + " " + Economy.TokenName;
         if (resultLabel != null) resultLabel.text  = "Press OPEN to try your luck!";
         if (colorSwatch != null) colorSwatch.gameObject.SetActive(false);
         RefreshButton();
+    }
+
+    // Cost line plus the odds, which Google Play requires before purchase.
+    void UpdateCostLabel()
+    {
+        if (costLabel == null) return;
+        int left = LootBoxManager.RemainingCount();
+        string odds = left > 0
+            ? "1 of " + left + " items you don't own · " + (100f / left).ToString("0.#") + "% chance each"
+            : "You own every item. Opening gives 100 tokens.";
+        costLabel.text = "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName + "\n" + odds;
     }
 
     void RefreshButton()
@@ -68,6 +112,7 @@ public class LootBoxUI : MonoBehaviour
     public void OnOpenPressed()
     {
         var result = LootBoxManager.Open();
+        UpdateCostLabel();   // odds change after every box
 
         if (balanceLabel != null)
             balanceLabel.text = "Your balance: " + Economy.Coins + " " + Economy.TokenName;

@@ -24,15 +24,7 @@ public static class LootBoxManager
         if (!Economy.TrySpend(Cost))
             return new OpenResult { consolation = true, consolationAmt = 0 };
 
-        // Collect all non-free, non-consumable items the player doesn't own yet
-        var candidates = new List<ShopItem>();
-        foreach (ShopItem item in ShopCatalog.All)
-        {
-            if (item.price == 0)    continue;   // skip free defaults
-            if (item.consumable)    continue;   // skip power-ups
-            if (ShopInventory.IsOwned(item)) continue;
-            candidates.Add(item);
-        }
+        var candidates = GetCandidates();
 
         // Consolation prize — already own everything
         if (candidates.Count == 0)
@@ -54,6 +46,24 @@ public static class LootBoxManager
 
         return new OpenResult { consolation = false, prize = prize };
     }
+
+    /// <summary>All non-free, non-consumable items the player doesn't own yet.
+    /// Each one has an equal chance of being picked.</summary>
+    public static List<ShopItem> GetCandidates()
+    {
+        var candidates = new List<ShopItem>();
+        foreach (ShopItem item in ShopCatalog.All)
+        {
+            if (item.price == 0)    continue;   // skip free defaults
+            if (item.consumable)    continue;   // skip power-ups
+            if (ShopInventory.IsOwned(item)) continue;
+            candidates.Add(item);
+        }
+        return candidates;
+    }
+
+    /// <summary>How many different items the next box could give.</summary>
+    public static int RemainingCount() => GetCandidates().Count;
 
     public static int TotalOpened() => PlayerPrefs.GetInt("stat_lootboxes", 0);
 }
