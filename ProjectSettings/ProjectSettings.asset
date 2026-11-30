@@ -798,7 +798,13 @@ PlayerSettings:
   XboxOneOverrideIdentityName: 
   XboxOneOverrideIdentityPublisher: 
   vrEditorSettings: {}
-  cloudServicesEnabled: {}
+  cloudServicesEnabled:
+    Build: 0
+    Game Performance: 0
+    Legacy Analytics: 0
+    Purchasing: 0
+    UDP: 0
+    Unity Ads: 0
   luminIcon:
     m_Name: 
     m_ModelFolderPath: 
@@ -820,11 +826,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: 0603b538-7b59-4641-a86b-26c9428bd001
+  cloudProjectId: 9f660c10-f661-47c5-adf8-4532e6c2b579
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
-  projectName: SKATE 2026-06-10_18-09-03
-  organizationId: stonersam55
+  projectName: SKATE
+  organizationId: durfeesgaming
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}

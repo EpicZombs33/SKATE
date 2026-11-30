@@ -3,10 +3,9 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// Demo "Get Skate Tokens" store. Lists token packs; buying GRANTS the tokens
-/// immediately (no real charge). Purchase() is the single place to swap in real
-/// Unity IAP later — replace the Economy.Add line with a real purchase request and
-/// move the grant into the success callback.
+/// "Get Skate Tokens" store. Lists the token packs with Google Play prices and sends
+/// purchases to IAPManager, which adds the tokens only after Google confirms payment.
+/// The first row is a free "watch an ad" option (AdsManager).
 /// </summary>
 public class TokenStoreUI : MonoBehaviour
 {
@@ -21,8 +20,15 @@ public class TokenStoreUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
     }
 
-    void OnEnable()  { Economy.OnCoinsChanged += OnCoins; }
-    void OnDisable() { Economy.OnCoinsChanged -= OnCoins; }
+    void OnEnable()  { Economy.OnCoinsChanged += OnCoins; IAPManager.OnStoreUpdated += OnStoreUpdated; }
+    void OnDisable() { Economy.OnCoinsChanged -= OnCoins; IAPManager.OnStoreUpdated -= OnStoreUpdated; }
+
+    // Prices loaded or a purchase finished: refresh the rows if the store is open.
+    void OnStoreUpdated()
+    {
+        UpdateBalance();
+        if (panel != null && panel.activeSelf) Build();
+    }
     void OnCoins(int c)
     {
         UpdateBalance();
@@ -84,7 +90,7 @@ public class TokenStoreUI : MonoBehaviour
         Transform btnT = row.transform.Find("BuyButton");
         Button   btn = btnT != null ? btnT.GetComponent<Button>() : null;
         TMP_Text lbl = btnT != null ? btnT.GetComponentInChildren<TMP_Text>() : null;
-        if (lbl != null) lbl.text = p.priceLabel;
+        if (lbl != null) lbl.text = IAPManager.Instance != null ? IAPManager.Instance.PriceFor(p) : p.priceLabel;
         if (btn != null)
         {
             btn.onClick.RemoveAllListeners();
@@ -119,16 +125,18 @@ public class TokenStoreUI : MonoBehaviour
     }
 
     /// <summary>
-    /// DEMO purchase — grants tokens instantly, no real charge.
-    /// REAL IAP later: call UnityPurchasing.Buy(productId) here, and move the
-    /// Economy.Add(pack.tokens) into your ProcessPurchase success callback.
+    /// Starts a real Google Play purchase. Tokens are added by IAPManager only after
+    /// Google confirms the payment, never here.
     /// </summary>
     public void Purchase(TokenPack pack)
     {
-        Economy.Add(pack.tokens);
-        Debug.Log("Demo purchase: +" + pack.tokens + " " + Economy.TokenName +
-                  " (no real charge). New balance: " + Economy.Coins);
-        UpdateBalance();
+        if (IAPManager.Instance == null)
+        {
+            UIManager.Instance?.UpdateStatus("Store isn't available right now — try again in a moment.");
+            Debug.LogWarning("No IAPManager in the scene — add it to MainMenu.");
+            return;
+        }
+        IAPManager.Instance.Buy(pack.id);
     }
 
     void SetText(GameObject row, string childName, string value)
