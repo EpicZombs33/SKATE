@@ -163,6 +163,41 @@ public static class MainMenuTidy
         Debug.Log("Icons done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    [MenuItem("Tools/Tidy Main Menu - Daily Dot")]
+    static void DailyDot()
+    {
+        GameObject daily = FindInScene("DailyBtn");
+        Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(IconFolder + "icon_notify_dot.png");
+        if (daily == null || s == null) { Debug.LogWarning("Daily Dot: couldn't find DailyBtn or icon_notify_dot.png"); return; }
+
+        Undo.SetCurrentGroupName("Tidy Main Menu - Daily Dot");
+        int group = Undo.GetCurrentGroup();
+
+        Transform existing = daily.transform.Find("NotifyDot");
+        GameObject dot = existing != null ? existing.gameObject : null;
+        if (dot == null)
+        {
+            dot = new GameObject("NotifyDot", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            Undo.RegisterCreatedObjectUndo(dot, "Create Dot");
+            dot.transform.SetParent(daily.transform, false);
+        }
+        var img = dot.GetComponent<UnityEngine.UI.Image>();
+        img.sprite = s;
+        img.preserveAspect = true;
+        img.raycastTarget = false;     // taps go through to the button
+        Place((RectTransform)dot.transform, new Vector2(1, 1), new Vector2(10, 10), new Vector2(32, 32), new Vector2(1, 1));
+        dot.transform.SetAsLastSibling();
+
+        var notify = daily.GetComponent<DailyNotifyDot>();
+        if (notify == null) notify = Undo.AddComponent<DailyNotifyDot>(daily);
+        Undo.RecordObject(notify, "Wire Dot");
+        notify.dot = dot;
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Daily Dot done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     static void MakeIcon(string objName, string sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
     {
         GameObject go = FindInScene(objName);
