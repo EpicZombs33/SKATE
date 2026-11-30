@@ -74,6 +74,134 @@ public static class MainMenuTidy
         Debug.Log("Tidy Main Menu done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    [MenuItem("Tools/Tidy Main Menu - Fix Layers")]
+    static void FixLayers()
+    {
+        Undo.SetCurrentGroupName("Tidy Main Menu - Fix Layers");
+        int group = Undo.GetCurrentGroup();
+
+        // Loot Box: top-LEFT of the shop (top-right had the shop's token count)
+        GameObject lootBtn = FindInScene("LootBoxBtn");
+        if (lootBtn != null)
+        {
+            var rt = (RectTransform)lootBtn.transform;
+            Undo.RecordObject(rt, "Move Loot Box Left");
+            Place(rt, new Vector2(0, 1), new Vector2(170, -60), new Vector2(260, 60), new Vector2(0.5f, 0.5f));
+        }
+
+        // Corner buttons: put them right after MainMenuPanel so every other
+        // panel (Credits, How To Play, Difficulty, Shop...) draws on top of them.
+        GameObject menuPanel = FindInScene("MainMenuPanel");
+        if (menuPanel != null)
+        {
+            Transform parent = menuPanel.transform.parent;
+            int idx = menuPanel.transform.GetSiblingIndex() + 1;
+            foreach (string n in new[] { "MenuCoinLabel", "GetTokensButton", "HowToPlayButton", "SettingsButton" })
+            {
+                GameObject go = FindInScene(n);
+                if (go == null || go.transform.parent != parent) { Debug.LogWarning("Fix Layers: skipped " + n); continue; }
+                Undo.SetSiblingIndex(go.transform, idx, "Reorder " + n);
+                idx = go.transform.GetSiblingIndex() + 1;
+                Debug.Log("Fix Layers: moved " + n + " under the other panels");
+            }
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Fix Layers done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    const string IconFolder = "Assets/Sprites/Icons/";
+
+    [MenuItem("Tools/Tidy Main Menu - Icons")]
+    static void Icons()
+    {
+        // 1. Import settings: crisp pixel sprites
+        foreach (string f in new[] { "icon_help", "icon_daily", "icon_settings", "icon_plus", "icon_notify_dot" })
+        {
+            var imp = AssetImporter.GetAtPath(IconFolder + f + ".png") as TextureImporter;
+            if (imp == null) { Debug.LogWarning("Icons: missing " + f + ".png"); continue; }
+            imp.textureType = TextureImporterType.Sprite;
+            imp.spriteImportMode = SpriteImportMode.Single;
+            imp.filterMode = FilterMode.Point;
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.mipmapEnabled = false;
+            imp.SaveAndReimport();
+        }
+
+        Undo.SetCurrentGroupName("Tidy Main Menu - Icons");
+        int group = Undo.GetCurrentGroup();
+
+        // 2. DAILY: take it out of the middle button stack
+        GameObject menuPanel = FindInScene("MainMenuPanel");
+        GameObject daily = FindInScene("DailyBtn");
+        if (daily != null && menuPanel != null)
+        {
+            Undo.SetTransformParent(daily.transform, menuPanel.transform.parent, "Move Daily");
+            Undo.SetSiblingIndex(daily.transform, menuPanel.transform.GetSiblingIndex() + 1, "Order Daily");
+            var le = daily.GetComponent<UnityEngine.UI.LayoutElement>();
+            if (le != null) { Undo.RecordObject(le, "Daily layout"); le.ignoreLayout = true; }
+        }
+
+        // 3. Icon buttons
+        MakeIcon("HowToPlayButton", "icon_help",     new Vector2(0, 0), new Vector2(0, 0), new Vector2(40, 40),    new Vector2(88, 96));
+        MakeIcon("SettingsButton",  "icon_settings", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-40, 40),   new Vector2(88, 96));
+        MakeIcon("DailyBtn",        "icon_daily",    new Vector2(1, 0), new Vector2(1, 0), new Vector2(-148, 40),  new Vector2(88, 96));
+        MakeIcon("GetTokensButton", "icon_plus",     new Vector2(1, 1), new Vector2(1, 1), new Vector2(-40, -24),  new Vector2(64, 70));
+
+        // token count sits just left of the + tile
+        GameObject coin = FindInScene("MenuCoinLabel");
+        if (coin != null)
+        {
+            var rt = (RectTransform)coin.transform;
+            Undo.RecordObject(rt, "Token Count");
+            Place(rt, new Vector2(1, 1), new Vector2(-116, -30), new Vector2(420, 56), new Vector2(1, 1));
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Icons done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static void MakeIcon(string objName, string sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+    {
+        GameObject go = FindInScene(objName);
+        if (go == null) { Debug.LogWarning("Icons: couldn't find " + objName); return; }
+        Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(IconFolder + sprite + ".png");
+        if (s == null) { Debug.LogWarning("Icons: couldn't load " + sprite); return; }
+
+        var img = go.GetComponent<UnityEngine.UI.Image>();
+        if (img != null)
+        {
+            Undo.RecordObject(img, "Icon " + objName);
+            img.sprite = s;
+            img.type = UnityEngine.UI.Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = Color.white;
+        }
+        var btn = go.GetComponent<UnityEngine.UI.Button>();
+        if (btn != null)
+        {
+            Undo.RecordObject(btn, "Icon tint " + objName);
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.9f, 0.9f, 0.9f);
+            cb.pressedColor = new Color(0.75f, 0.75f, 0.75f);
+            cb.selectedColor = Color.white;
+            btn.colors = cb;
+        }
+        foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (t.gameObject == go) continue;   // never hide the button itself
+            Undo.RecordObject(t.gameObject, "Hide label");
+            t.gameObject.SetActive(false);
+        }
+        var rt = (RectTransform)go.transform;
+        Undo.RecordObject(rt, "Place " + objName);
+        Place(rt, anchor, pos, size, pivot);
+        Debug.Log("Icons: " + objName + " -> " + sprite);
+    }
+
     static void Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size, Vector2 pivot)
     {
         rt.anchorMin = anchor;
