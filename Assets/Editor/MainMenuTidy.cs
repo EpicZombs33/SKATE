@@ -198,6 +198,207 @@ public static class MainMenuTidy
         Debug.Log("Daily Dot done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    const string BoardPath = "Assets/Sprites/Buttons/btn_board_white.png";
+
+    [MenuItem("Tools/Tidy Main Menu - Board Buttons")]
+    static void BoardButtons()
+    {
+        var imp = AssetImporter.GetAtPath(BoardPath) as TextureImporter;
+        if (imp == null) { Debug.LogWarning("Board Buttons: missing " + BoardPath); return; }
+        imp.textureType = TextureImporterType.Sprite;
+        imp.spriteImportMode = SpriteImportMode.Single;
+        imp.filterMode = FilterMode.Point;
+        imp.textureCompression = TextureImporterCompression.Uncompressed;
+        imp.mipmapEnabled = false;
+        imp.spriteBorder = new Vector4(8, 0, 8, 0);   // left, bottom, right, top: keep nose + tail from stretching
+        imp.SaveAndReimport();
+
+        Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(BoardPath);
+        if (s == null) { Debug.LogWarning("Board Buttons: couldn't load sprite"); return; }
+
+        Undo.SetCurrentGroupName("Tidy Main Menu - Board Buttons");
+        int group = Undo.GetCurrentGroup();
+
+        Board("PlayButton",         s, new Color(0.18f, 0.62f, 0.28f));   // green
+        Board("AchievementsButton", s, new Color(0.35f, 0.37f, 0.47f));   // slate
+        Board("ShopButton",         s, new Color(0.85f, 0.63f, 0.12f));   // gold
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Board Buttons done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static void Board(string objName, Sprite s, Color tint)
+    {
+        GameObject go = FindInScene(objName);
+        if (go == null) { Debug.LogWarning("Board Buttons: couldn't find " + objName); return; }
+        var img = go.GetComponent<UnityEngine.UI.Image>();
+        if (img != null)
+        {
+            Undo.RecordObject(img, "Board " + objName);
+            img.sprite = s;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 0.2f;   // draws the pixel art 5x bigger
+            img.preserveAspect = false;
+            img.color = tint;
+        }
+        var btn = go.GetComponent<UnityEngine.UI.Button>();
+        if (btn != null)
+        {
+            Undo.RecordObject(btn, "Board tint " + objName);
+            var cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.92f, 0.92f);
+            cb.pressedColor = new Color(0.75f, 0.75f, 0.75f);
+            cb.selectedColor = Color.white;
+            btn.colors = cb;
+        }
+        Debug.Log("Board Buttons: " + objName);
+    }
+
+    const string DeckPath   = "Assets/Sprites/Buttons/btn_deck_white.png";
+    const string WheelsPath = "Assets/Sprites/Buttons/btn_deck_wheels.png";
+
+    [MenuItem("Tools/Tidy Main Menu - Deck Buttons")]
+    static void DeckButtons()
+    {
+        foreach (string path in new[] { DeckPath, WheelsPath })
+        {
+            var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp == null) { Debug.LogWarning("Deck Buttons: missing " + path); return; }
+            imp.textureType = TextureImporterType.Sprite;
+            imp.spriteImportMode = SpriteImportMode.Single;
+            imp.filterMode = FilterMode.Point;
+            imp.textureCompression = TextureImporterCompression.Uncompressed;
+            imp.mipmapEnabled = false;
+            imp.spriteBorder = new Vector4(15, 0, 15, 0);   // nose, tail and wheels never stretch
+            imp.SaveAndReimport();
+        }
+        Sprite deck   = AssetDatabase.LoadAssetAtPath<Sprite>(DeckPath);
+        Sprite wheels = AssetDatabase.LoadAssetAtPath<Sprite>(WheelsPath);
+        if (deck == null || wheels == null) { Debug.LogWarning("Deck Buttons: couldn't load sprites"); return; }
+
+        Undo.SetCurrentGroupName("Tidy Main Menu - Deck Buttons");
+        int group = Undo.GetCurrentGroup();
+
+        DeckButton("PlayButton",         deck, wheels, new Color(0.18f, 0.62f, 0.28f));   // green
+        DeckButton("AchievementsButton", deck, wheels, new Color(0.35f, 0.37f, 0.47f));   // slate
+        DeckButton("ShopButton",         deck, wheels, new Color(0.85f, 0.63f, 0.12f));   // gold
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Deck Buttons done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static void DeckButton(string objName, Sprite deck, Sprite wheels, Color tint)
+    {
+        GameObject go = FindInScene(objName);
+        if (go == null) { Debug.LogWarning("Deck Buttons: couldn't find " + objName); return; }
+        var rt = (RectTransform)go.transform;
+        float h = Mathf.Max(20f, rt.rect.height);
+        float mult = deck.rect.height / h;            // pixel art scaled to fill the button height
+
+        // board (tinted)
+        Board(objName, deck, tint);
+        var img = go.GetComponent<UnityEngine.UI.Image>();
+        if (img != null) { Undo.RecordObject(img, "Deck mult"); img.pixelsPerUnitMultiplier = mult; }
+
+        // wheels (not tinted) — child image under the label
+        Transform wt = go.transform.Find("Wheels");
+        GameObject w = wt != null ? wt.gameObject : null;
+        if (w == null)
+        {
+            w = new GameObject("Wheels", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            Undo.RegisterCreatedObjectUndo(w, "Wheels");
+            w.transform.SetParent(go.transform, false);
+        }
+        w.transform.SetAsFirstSibling();
+        var wrt = (RectTransform)w.transform;
+        wrt.anchorMin = Vector2.zero; wrt.anchorMax = Vector2.one;
+        wrt.offsetMin = Vector2.zero; wrt.offsetMax = Vector2.zero;
+        var wimg = w.GetComponent<UnityEngine.UI.Image>();
+        wimg.sprite = wheels;
+        wimg.type = UnityEngine.UI.Image.Type.Sliced;
+        wimg.pixelsPerUnitMultiplier = mult;
+        wimg.color = Color.white;
+        wimg.raycastTarget = false;
+
+        // nudge the label up onto the board part (the wheels take the bottom)
+        foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (t.gameObject == go) continue;
+            var trt = (RectTransform)t.transform;
+            Undo.RecordObject(trt, "Label up");
+            trt.anchorMin = new Vector2(0, 0.30f);
+            trt.anchorMax = new Vector2(1, 0.86f);
+            trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
+        }
+    }
+
+    // Background pixels are 8 canvas units (1920 / 240). Match that on the deck buttons.
+    [MenuItem("Tools/Tidy Main Menu - Deck Size")]
+    static void DeckSize()
+    {
+        Undo.SetCurrentGroupName("Tidy Main Menu - Deck Size");
+        int group = Undo.GetCurrentGroup();
+        const float PixelUnits = 8f;
+
+        foreach (string n in new[] { "PlayButton", "AchievementsButton", "ShopButton" })
+        {
+            GameObject go = FindInScene(n);
+            if (go == null) { Debug.LogWarning("Deck Size: couldn't find " + n); continue; }
+            var img = go.GetComponent<UnityEngine.UI.Image>();
+            if (img == null || img.sprite == null) continue;
+
+            float h = img.sprite.rect.height * PixelUnits;          // 19 px -> 152 units
+            float mult = 1f / PixelUnits * (100f / img.sprite.pixelsPerUnit);
+
+            var rt = (RectTransform)go.transform;
+            Undo.RecordObject(rt, "Deck height");
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, h);
+            var le = go.GetComponent<UnityEngine.UI.LayoutElement>();
+            if (le != null) { Undo.RecordObject(le, "Deck height"); le.preferredHeight = h; le.minHeight = h; }
+
+            Undo.RecordObject(img, "Deck pixels");
+            img.pixelsPerUnitMultiplier = mult;
+            Transform w = go.transform.Find("Wheels");
+            if (w != null)
+            {
+                var wimg = w.GetComponent<UnityEngine.UI.Image>();
+                Undo.RecordObject(wimg, "Wheel pixels");
+                wimg.pixelsPerUnitMultiplier = mult;
+            }
+
+            foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (t.gameObject == go) continue;
+                Undo.RecordObject(t, "Label size");
+                t.enableAutoSizing = true;
+                t.fontSizeMin = 20;
+                t.fontSizeMax = 40;
+                var trt = (RectTransform)t.transform;
+                Undo.RecordObject(trt, "Label area");
+                // board body only: between the kicktails, above the wheels
+                trt.anchorMin = new Vector2(0, 0.36f);
+                trt.anchorMax = new Vector2(1, 0.80f);
+                trt.offsetMin = new Vector2(70, 0);
+                trt.offsetMax = new Vector2(-70, 0);
+            }
+            Debug.Log("Deck Size: " + n + " -> height " + h);
+        }
+
+        GameObject groupGo = FindInScene("ButtonGroup");
+        if (groupGo != null)
+        {
+            var vlg = groupGo.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            if (vlg != null) { Undo.RecordObject(vlg, "Spacing"); vlg.spacing = 4; }
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Deck Size done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     static void MakeIcon(string objName, string sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
     {
         GameObject go = FindInScene(objName);
