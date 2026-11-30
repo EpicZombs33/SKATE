@@ -399,6 +399,121 @@ public static class MainMenuTidy
         Debug.Log("Deck Size done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    const string FramePath = "Assets/Sprites/Panels/panel_frame_a.png";
+
+    [MenuItem("Tools/Tidy Main Menu - Panels")]
+    static void Panels()
+    {
+        var imp = AssetImporter.GetAtPath(FramePath) as TextureImporter;
+        if (imp == null) { Debug.LogWarning("Panels: missing " + FramePath); return; }
+        imp.textureType = TextureImporterType.Sprite;
+        imp.spriteImportMode = SpriteImportMode.Single;
+        imp.filterMode = FilterMode.Point;
+        imp.textureCompression = TextureImporterCompression.Uncompressed;
+        imp.mipmapEnabled = false;
+        imp.spriteBorder = new Vector4(8, 8, 8, 8);
+        imp.SaveAndReimport();
+        Sprite frame  = AssetDatabase.LoadAssetAtPath<Sprite>(FramePath);
+        Sprite deck   = AssetDatabase.LoadAssetAtPath<Sprite>(DeckPath);
+        Sprite wheels = AssetDatabase.LoadAssetAtPath<Sprite>(WheelsPath);
+        if (frame == null || deck == null || wheels == null) { Debug.LogWarning("Panels: missing sprites"); return; }
+
+        Undo.SetCurrentGroupName("Tidy Main Menu - Panels");
+        int group = Undo.GetCurrentGroup();
+
+        string[] panelNames = { "ShopPanel", "AchievementsPanel", "HowToPlayPanel", "CreditsPanel", "SettingsPanel",
+                                "DifficultyPanel", "TokenStorePanel", "LootBoxPanel", "DailyPanel" };
+        foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
+        {
+            if (EditorUtility.IsPersistent(t) || !t.gameObject.scene.IsValid()) continue;
+            if (System.Array.IndexOf(panelNames, t.name) < 0) continue;
+
+            var img = t.GetComponent<UnityEngine.UI.Image>();
+            if (img != null)
+            {
+                Undo.RecordObject(img, "Panel frame");
+                img.sprite = frame;
+                img.type = UnityEngine.UI.Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 0.125f;   // 8 units per pixel, same as the background
+                img.color = Color.white;
+            }
+
+            bool isDaily = t.name == "DailyPanel";
+            foreach (var btn in t.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+            {
+                var label = btn.GetComponentInChildren<TMP_Text>(true);
+                if (label == null) continue;
+                string word = label.text.Trim().ToUpper();
+                if (word != "CLOSE" && word != "BACK") continue;
+                Color tint = word == "CLOSE" ? new Color(0.72f, 0.16f, 0.16f) : new Color(0.35f, 0.37f, 0.47f);
+                PanelDeckButton(btn.gameObject, deck, wheels, tint, isDaily);
+            }
+            Debug.Log("Panels: framed " + t.name);
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Panels done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static void PanelDeckButton(GameObject go, Sprite deck, Sprite wheels, Color tint, bool topLeft)
+    {
+        const float h = 152f, w = 400f, mult = 0.125f;
+        var rt = (RectTransform)go.transform;
+        Undo.RecordObject(rt, "Panel button");
+        if (topLeft) Place(rt, new Vector2(0, 1), new Vector2(24, -8), new Vector2(w, h), new Vector2(0, 1));
+        else         Place(rt, new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(w, h), new Vector2(0.5f, 0));
+
+        var img = go.GetComponent<UnityEngine.UI.Image>();
+        if (img != null)
+        {
+            Undo.RecordObject(img, "Panel button art");
+            img.sprite = deck;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = mult;
+            img.preserveAspect = false;
+            img.color = tint;
+        }
+        var b = go.GetComponent<UnityEngine.UI.Button>();
+        if (b != null)
+        {
+            Undo.RecordObject(b, "Panel button tint");
+            var cb = b.colors;
+            cb.normalColor = Color.white; cb.selectedColor = Color.white;
+            cb.highlightedColor = new Color(0.92f, 0.92f, 0.92f);
+            cb.pressedColor = new Color(0.75f, 0.75f, 0.75f);
+            b.colors = cb;
+        }
+
+        Transform wt = go.transform.Find("Wheels");
+        GameObject wgo = wt != null ? wt.gameObject : null;
+        if (wgo == null)
+        {
+            wgo = new GameObject("Wheels", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            Undo.RegisterCreatedObjectUndo(wgo, "Wheels");
+            wgo.transform.SetParent(go.transform, false);
+        }
+        wgo.transform.SetAsFirstSibling();
+        var wrt = (RectTransform)wgo.transform;
+        wrt.anchorMin = Vector2.zero; wrt.anchorMax = Vector2.one;
+        wrt.offsetMin = Vector2.zero; wrt.offsetMax = Vector2.zero;
+        var wimg = wgo.GetComponent<UnityEngine.UI.Image>();
+        wimg.sprite = wheels; wimg.type = UnityEngine.UI.Image.Type.Sliced;
+        wimg.pixelsPerUnitMultiplier = mult; wimg.color = Color.white; wimg.raycastTarget = false;
+
+        foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (t.gameObject == go) continue;
+            Undo.RecordObject(t, "Label");
+            t.enableAutoSizing = true; t.fontSizeMin = 20; t.fontSizeMax = 40;
+            t.alignment = TextAlignmentOptions.Center;          // centered left-right and top-bottom
+            var trt = (RectTransform)t.transform;
+            Undo.RecordObject(trt, "Label area");
+            trt.anchorMin = new Vector2(0, 0.36f); trt.anchorMax = new Vector2(1, 0.80f);
+            trt.offsetMin = new Vector2(70, 0);    trt.offsetMax = new Vector2(-70, 0);
+        }
+    }
+
     static void MakeIcon(string objName, string sprite, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
     {
         GameObject go = FindInScene(objName);

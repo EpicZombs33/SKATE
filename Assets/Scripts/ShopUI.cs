@@ -53,6 +53,9 @@ public class ShopUI : MonoBehaviour
         currentCategory = (ShopCategory)index;
         UpdateTabHighlight();
         Build();
+        // start the item row at the first card
+        ScrollRect sr = contentParent != null ? contentParent.GetComponentInParent<ScrollRect>() : null;
+        if (sr != null) { Canvas.ForceUpdateCanvases(); sr.horizontalNormalizedPosition = 0f; }
     }
 
     void UpdateTabHighlight()
@@ -104,7 +107,7 @@ public class ShopUI : MonoBehaviour
 
     void ConfigureRow(GameObject row, ShopItem item)
     {
-        SetSwatch(row, "Swatch", item.previewColor);
+        SetPreview(row, item);
         SetText(row, "Name", item.displayName);
 
         Transform btnT = row.transform.Find("ActionButton");
@@ -184,5 +187,28 @@ public class ShopUI : MonoBehaviour
         if (t == null) return;
         Image img = t.GetComponent<Image>();
         if (img != null) img.color = color;
+    }
+
+    // Shows the item's real art (Resources/ShopPreviews/<item id>) if it exists,
+    // otherwise falls back to the plain color block.
+    void SetPreview(GameObject row, ShopItem item)
+    {
+        Transform t = row.transform.Find("Swatch");
+        if (t == null) return;
+        Image img = t.GetComponent<Image>();
+        if (img == null) return;
+        Sprite art = Resources.Load<Sprite>("ShopPreviews/" + item.id);
+        if (art != null)
+        {
+            img.sprite = art;
+            img.color = Color.white;
+            img.preserveAspect = true;
+        }
+        else
+        {
+            img.sprite = null;
+            img.color = item.previewColor;
+            img.preserveAspect = false;
+        }
     }
 }
