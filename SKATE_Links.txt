@@ -1,0 +1,13 @@
+SKATE - IDs and links
+
+AdMob App ID (goes in Unity: Assets > Google Mobile Ads > Settings > Android App ID):
+ca-app-pub-5908998007793349~9432949410
+
+AdMob Rewarded ad unit ID (already in AdsManager):
+ca-app-pub-5908998007793349/6144441094
+
+Privacy policy link (paste into Play Console > App content > Privacy policy):
+https://sites.google.com/view/skate-privacy-policy/home
+
+Package name:
+com.samanthadurfee.skate
