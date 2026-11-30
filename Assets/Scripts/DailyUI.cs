@@ -54,7 +54,11 @@ public class DailyUI : MonoBehaviour
         // Streak + login reward
         if (streakLabel      != null) streakLabel.text      = "Login Streak: " + dm.Streak + " day" + (dm.Streak == 1 ? "" : "s");
         if (loginRewardLabel != null) loginRewardLabel.text = "Daily Login Bonus: +" + dm.LoginReward + " " + Economy.TokenName;
-        if (claimLoginButton != null) claimLoginButton.interactable = !dm.LoginClaimed;
+        if (claimLoginButton != null)
+        {
+            claimLoginButton.interactable = !dm.LoginClaimed;
+            Tint(claimLoginButton, !dm.LoginClaimed);
+        }
 
         // Mission rows
         DailyManager.MissionDef[] defs = dm.GetTodayDefs();
@@ -69,9 +73,27 @@ public class DailyUI : MonoBehaviour
             if (missionTitles[i]   != null) missionTitles[i].text   = def.title;
             if (missionDescs[i]    != null) missionDescs[i].text    = def.desc;
             if (missionProgress[i] != null) missionProgress[i].text = progress + "/" + def.goal + "  +" + def.reward + " tokens";
-            if (missionClaim[i]    != null) missionClaim[i].interactable = complete && !claimed;
-            if (missionStatus[i]   != null) missionStatus[i].text   = claimed ? "DONE" : (complete ? "CLAIM" : "");
+            if (missionClaim[i]    != null)
+            {
+                missionClaim[i].interactable = complete && !claimed;
+                Tint(missionClaim[i], complete && !claimed);
+            }
+            if (missionStatus[i]   != null) missionStatus[i].text   = claimed ? "DONE" : (complete ? "CLAIM" : "IN PROGRESS");
         }
+    }
+
+    // Green when it can be tapped, gray when it can't.
+    static readonly Color ReadyGreen = new Color(0.18f, 0.62f, 0.28f);
+    static readonly Color WaitGray   = new Color(0.29f, 0.31f, 0.38f);
+
+    void Tint(UnityEngine.UI.Button b, bool ready)
+    {
+        var cb = b.colors;
+        cb.normalColor   = Color.white;
+        cb.selectedColor = Color.white;
+        cb.disabledColor = Color.white;
+        b.colors = cb;
+        if (b.image != null) b.image.color = ready ? ReadyGreen : WaitGray;
     }
 
     public void ClaimLogin()
