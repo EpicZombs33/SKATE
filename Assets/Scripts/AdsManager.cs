@@ -1,56 +1,96 @@
+using System;
 using UnityEngine;
+using GoogleMobileAds.Api;
 
 /// <summary>
-/// Rewarded ad wrapper. Uses Unity Ads SDK when available.
+/// Rewarded ads through Google AdMob.
 ///
-/// SETUP (one-time):
-///   1. Window > Package Manager > search "Advertisement Legacy" > Install
-///   2. Edit > Project Settings > Services > Ads — enable and paste your Game ID
-///      (get one free at dashboard.unity3d.com)
-///   3. Set the gameId field below in the Inspector (or paste directly here).
-///   4. Set rewardAmount to how many tokens a successful ad earns.
+/// While "Use Test Ads" is checked, every ad is a Google test ad (labeled "Test Ad"),
+/// so it's safe to tap during development and the beta. At launch: uncheck it in the
+/// Inspector, bump the Bundle Version Code, and build.
 ///
-/// Until the SDK is installed this script compiles fine but ads are skipped.
+/// Other scripts only need two calls:
+///   AdsManager.Instance.IsReady()         - true when an ad is loaded and the cooldown is over
+///   AdsManager.Instance.ShowRewardedAd()  - shows the ad; tokens are added if it's watched to the end
 /// </summary>
 public class AdsManager : MonoBehaviour
 {
     public static AdsManager Instance;
 
-    [Header("Unity Ads Settings")]
-    public string androidGameId = "";   // from Unity Dashboard
-    public string iosGameId     = "";
-    public string rewardedAdId  = "Rewarded_Android";  // placement ID
-    public int    rewardAmount  = 150;  // Skate Tokens per successful ad
+    [Header("AdMob")]
+    [Tooltip("Keep checked until launch. Shows only Google test ads.")]
+    public bool useTestAds = true;
+
+    [Tooltip("Your real rewarded ad unit ID from AdMob (the one with the /).")]
+    public string androidAdUnitId = "ca-app-pub-5908998007793349/6144441094";
+
+    // Google's official sample rewarded ad unit for Android (always serves test ads).
+    const string TestAdUnitId = "ca-app-pub-3940256099942544/5224354917";
+
+    [Header("Reward")]
+    public int rewardAmount = 150;          // Skate Tokens per fully watched ad
 
     [Header("Cooldown")]
     public float cooldownSeconds = 300f;    // 5 minutes between ads
     float _lastAdTime = -999f;
+
+    RewardedAd _rewardedAd;
+    bool _initialized;
+
+    string AdUnitId => useTestAds ? TestAdUnitId : androidAdUnitId;
 
     void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-        InitAds();
     }
 
-    void InitAds()
+    void Start()
     {
-#if UNITY_ADS
-        string id = Application.platform == RuntimePlatform.IPhonePlayer ? iosGameId : androidGameId;
-        if (!string.IsNullOrEmpty(id))
-            Advertisement.Initialize(id, testMode: Debug.isDebugBuild);
-#endif
+        // Run AdMob callbacks on Unity's main thread so they can safely touch UI and tokens.
+        MobileAds.RaiseAdEventsOnUnityMainThread = true;
+        MobileAds.Initialize(status =>
+        {
+            _initialized = true;
+            LoadAd();
+        });
+    }
+
+    void LoadAd()
+    {
+        if (!_initialized) return;
+
+        if (_rewardedAd != null)
+        {
+            _rewardedAd.Destroy();
+            _rewardedAd = null;
+        }
+
+        RewardedAd.Load(AdUnitId, new AdRequest(), (RewardedAd ad, LoadAdError error) =>
+        {
+            if (error != null || ad == null)
+            {
+                Debug.LogWarning("Rewarded ad failed to load: " + error);
+                return;
+            }
+
+            _rewardedAd = ad;
+
+            // When the player closes the ad, get the next one ready.
+            ad.OnAdFullScreenContentClosed += () => LoadAd();
+            ad.OnAdFullScreenContentFailed += (AdError err) =>
+            {
+                Debug.LogWarning("Rewarded ad failed to show: " + err);
+                LoadAd();
+            };
+        });
     }
 
     public bool IsReady()
     {
         if (Time.time - _lastAdTime < cooldownSeconds) return false;
-#if UNITY_ADS
-        return Advertisement.IsReady(rewardedAdId);
-#else
-        return false;
-#endif
+        return _rewardedAd != null && _rewardedAd.CanShowAd();
     }
 
     public void ShowRewardedAd()
@@ -58,23 +98,21 @@ public class AdsManager : MonoBehaviour
         if (!IsReady())
         {
             UIManager.Instance?.UpdateStatus("No ad available right now — try again later.");
+            if (_rewardedAd == null) LoadAd();
             return;
         }
 
-#if UNITY_ADS
-        Advertisement.Show(rewardedAdId, new ShowOptions
+        _lastAdTime = Time.time;
+        _rewardedAd.Show((Reward reward) =>
         {
-            resultCallback = result =>
-            {
-                _lastAdTime = Time.time;
-                if (result == ShowResult.Finished)
-                {
-                    Economy.Add(rewardAmount);
-                    UIManager.Instance?.UpdateStatus("Ad reward: +" + rewardAmount + " " + Economy.TokenName + "!");
-                    Debug.Log("Ad reward granted: " + rewardAmount + " tokens.");
-                }
-            }
+            Economy.Add(rewardAmount);
+            UIManager.Instance?.UpdateStatus("Ad reward: +" + rewardAmount + " " + Economy.TokenName + "!");
+            Debug.Log("Ad reward granted: " + rewardAmount + " tokens.");
         });
-#endif
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this && _rewardedAd != null) _rewardedAd.Destroy();
     }
 }

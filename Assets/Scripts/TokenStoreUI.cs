@@ -23,7 +23,11 @@ public class TokenStoreUI : MonoBehaviour
 
     void OnEnable()  { Economy.OnCoinsChanged += OnCoins; }
     void OnDisable() { Economy.OnCoinsChanged -= OnCoins; }
-    void OnCoins(int c) { UpdateBalance(); }
+    void OnCoins(int c)
+    {
+        UpdateBalance();
+        if (panel != null && panel.activeSelf) Build();   // refresh rows after an ad reward
+    }
 
     public void Open()
     {
@@ -56,6 +60,11 @@ public class TokenStoreUI : MonoBehaviour
             Destroy(child);
         }
 
+        // Free tokens for watching a rewarded ad (first row)
+        GameObject adRow = Instantiate(entryPrefab, contentParent);
+        adRow.SetActive(true);
+        ConfigureAdRow(adRow);
+
         foreach (TokenPack p in TokenStore.Packs)
         {
             GameObject row = Instantiate(entryPrefab, contentParent);
@@ -81,6 +90,31 @@ public class TokenStoreUI : MonoBehaviour
             btn.onClick.RemoveAllListeners();
             TokenPack captured = p;
             btn.onClick.AddListener(() => Purchase(captured));
+        }
+    }
+
+    // The "watch an ad" row: same template as the packs, but the button plays a rewarded ad.
+    void ConfigureAdRow(GameObject row)
+    {
+        int amount = AdsManager.Instance != null ? AdsManager.Instance.rewardAmount : 150;
+        SetText(row, "Amount", amount + " " + Economy.TokenName);
+        SetText(row, "Bonus", "WATCH AD");
+
+        bool ready = AdsManager.Instance != null && AdsManager.Instance.IsReady();
+
+        Transform btnT = row.transform.Find("BuyButton");
+        Button   btn = btnT != null ? btnT.GetComponent<Button>() : null;
+        TMP_Text lbl = btnT != null ? btnT.GetComponentInChildren<TMP_Text>() : null;
+        if (lbl != null) lbl.text = ready ? "FREE" : "WAIT";
+        if (btn != null)
+        {
+            btn.onClick.RemoveAllListeners();
+            btn.interactable = ready;
+            btn.onClick.AddListener(() =>
+            {
+                AdsManager.Instance.ShowRewardedAd();
+                Build();   // refresh so the button switches to WAIT during the cooldown
+            });
         }
     }
 
