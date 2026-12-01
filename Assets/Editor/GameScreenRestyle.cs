@@ -907,6 +907,39 @@ public static class GameScreenRestyle
         return safe;
     }
 
+    // Step 9: table juice — AI trash talk bubbles, letter stamp, ON E! warning (TableJuice.cs).
+    [MenuItem("Tools/Game Screen - 9 Table Juice")]
+    static void TableJuiceSetup()
+    {
+        Transform safe = SafeArea();
+        if (safe == null) return;
+        Sprite tile = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Undo.SetCurrentGroupName("Game Screen - 9 Table Juice");
+        int group = Undo.GetCurrentGroup();
+        GameObject go = Child(safe, "TableJuice");
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+        var tj = go.GetComponent<TableJuice>();
+        if (tj == null) tj = Undo.AddComponent<TableJuice>(go);
+        Undo.RecordObject(tj, "Juice art"); tj.tile = tile;
+        Undo.SetSiblingIndex(go.transform, safe.childCount - 1, "Juice on top");
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Table Juice added. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // Step 9b: AI turns a bit slower so they feel like real players thinking.
+    [MenuItem("Tools/Game Screen - 9b Slower AI Turns")]
+    static void SlowerAI()
+    {
+        var ai = Object.FindObjectOfType<AIPlayer>(true);
+        if (ai == null) { Debug.LogWarning("Slower AI: no AIPlayer found — is the Game scene open?"); return; }
+        Undo.RecordObject(ai, "Slower AI");
+        ai.thinkTimeMin = 1.4f; ai.thinkTimeMax = 2.6f;
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Slower AI: each AI now thinks 1.4 - 2.6 seconds. Press Ctrl+S to save.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

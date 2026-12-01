@@ -10966,6 +10966,57 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1195956412}
   m_CullTransparentMesh: 1
+--- !u!1 &1197360652
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1197360653}
+  - component: {fileID: 1197360654}
+  m_Layer: 0
+  m_Name: TableJuice
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1197360653
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1197360652}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1208727442}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1197360654
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1197360652}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00d3966156265734da9e1d43c9413544, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableJuice
+  tile: {fileID: 21300000, guid: 8829d09d03079474bbb15506f39085ab, type: 3}
+  trickTalkChance: 0.6
+  taunt: 0.4
 --- !u!1 &1208727441
 GameObject:
   m_ObjectHideFlags: 0
@@ -11015,6 +11066,7 @@ RectTransform:
   - {fileID: 143502789}
   - {fileID: 770778090}
   - {fileID: 1622731787}
+  - {fileID: 1197360653}
   m_Father: {fileID: 1557764424}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -17438,8 +17490,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fe503de3e7ab68e4c9b2f8a60af05d8f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AIPlayer
-  thinkTimeMin: 0.8
-  thinkTimeMax: 1.8
+  thinkTimeMin: 1.4
+  thinkTimeMax: 2.6
   mistakeChance: 0.15
 --- !u!114 &1873089571
 MonoBehaviour:

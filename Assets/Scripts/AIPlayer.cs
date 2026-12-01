@@ -30,8 +30,16 @@ public class AIPlayer : MonoBehaviour
 
     IEnumerator TakeTurnRoutine(Player aiPlayer)
     {
-        // Snappier, tunable "thinking" pause
+        // Wait for the last play's animation first, so the AI's thinking is actually seen
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+            yield return null;
+        if (gameManager.gameOver) yield break;
+
+        // Whose turn + a "..." thinking bubble while the AI decides (feels like a real player)
+        if (UIManager.Instance != null) UIManager.Instance.UpdateStatus(aiPlayer.playerName + "'s turn...");
+        TableJuice.Instance?.Thinking(aiPlayer, true);
         yield return new WaitForSeconds(Random.Range(thinkTimeMin, thinkTimeMax));
+        TableJuice.Instance?.Thinking(aiPlayer, false);
 
         if (gameManager.gameOver) yield break;
 
@@ -173,6 +181,7 @@ public class AIPlayer : MonoBehaviour
         turnManager.PlayCard(aiPlayer, card);
         if (LastPlayedUI.Instance != null)
             LastPlayedUI.Instance.ShowCard(card, aiPlayer.playerName);
+        TableJuice.Instance?.OnAICard(aiPlayer, card);   // trash talk bubble
         if (card.cardType == CardType.Trick)
         {
             SoundManager.Instance?.PlayTrickPlayed();
