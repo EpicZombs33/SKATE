@@ -72,7 +72,7 @@ public static class HowToPlayRestyle
             Mid(tb, -83, 67.5f - (22 + 14 * i) - 5.5f, 46, 11);
             var btn = tb.AddComponent<Button>();
             UnityEventTools.AddIntPersistentListener(btn.onClick, new UnityAction<int>(tabsComp.Show), i);
-            Text(tb.transform, "Label", names[i], TextAlignmentOptions.Center, Color.white, 12, 26, 0, 0, 46, 11, 2);
+            Text(tb.transform, "Label", names[i], TextAlignmentOptions.Center, Color.white, 48, 48, 0, 0, 46, 11, 2);
             tabs[i] = btn;
 
             // page = pane background + content
@@ -86,9 +86,9 @@ public static class HowToPlayRestyle
 
         // ── page content (pane coordinates: px from the pane's top-left) ──
         Header(pages[0], "GOAL", "Be the last skater rolling.");
-        Body(pages[0], "Miss a trick and you take a letter.\nSpell <b>S-K-A-T-E</b> and you're out!\nOutlast everyone to win and earn <b>Skate Tokens</b> to spend in the Shop.", 6, 20, 148, 22);
+        Body(pages[0], "Miss a trick and you take a letter.\nSpell <b>S-K-A-T-E</b> and you're out!\nOutlast everyone to win and earn <b>Skate Tokens</b> to spend in the Shop.", 6, 19, 148, 27);
         string[] L = { "S", "K", "A", "T", "E" };
-        for (int k = 0; k < 5; k++) Pic(pages[0], "letter_" + L[k], 7 + k * 30, 48, 27, 17);
+        for (int k = 0; k < 5; k++) Pic(pages[0], "letter_" + L[k], 7 + k * 30, 50, 27, 17);
 
         Header(pages[1], "YOUR TURN", "Three steps, every turn.");
         Body(pages[1], "<b><color=#F2C232>1</color></b>  Drag a card onto the discard pile to play it, or tap <b>TAKE LETTER</b>.\n\n<b><color=#F2C232>2</color></b>  If a trick is active, match it (or play a Wildcard). Otherwise take a letter.\n\n<b><color=#F2C232>3</color></b>  Draw back up to 5 cards, then press <b>END TURN</b>.", 8, 20, 144, 56);
@@ -97,7 +97,7 @@ public static class HowToPlayRestyle
         Body(pages[2], "Play a trick and the next players must play the <b>SAME</b> trick or take a letter.\n\n<b><color=#F2C232>Wildcard</color></b>: matches ANY trick, and any trick matches it.", 8, 20, 144, 56);
 
         Header(pages[3], "OBSTACLES", "Play one on the next player. Each hits differently.");
-        Side(pages[3], "Police",         "Police",          "Blocked. Counter it with Break the Law", 8, 18);
+        Side(pages[3], "Police",         "Police",          "Blocked. Counter: Break the Law", 8, 18);
         Side(pages[3], "WorkZone",       "Work Zone",       "Blocked. Play a Special or pass",        84, 18);
         Side(pages[3], "Gravel",         "Gravel",          "Wipe out and take a letter",             8, 37);
         Side(pages[3], "GrannyCrossing", "Granny Crossing", "Lose your whole turn",                   84, 37);
@@ -136,27 +136,27 @@ public static class HowToPlayRestyle
     // ── page pieces ─────────────────────────────────────────────
     static void Header(GameObject page, string title, string sub)
     {
-        Text(page.transform, "Header", title, TextAlignmentOptions.Center, Gold, 16, 36, 0, 3, PaneW, 8, 0);
-        Text(page.transform, "Sub", sub, TextAlignmentOptions.Center, Soft, 10, 22, 0, 11, PaneW - 8, 6, 0, true);
+        Text(page.transform, "Header", title, TextAlignmentOptions.Center, Gold, 64, 64, 0, 3, PaneW, 8, 0);
+        Text(page.transform, "Sub", sub, TextAlignmentOptions.Center, Soft, 36, 36, 0, 11, PaneW - 8, 6, 0, true);
     }
     static void Body(GameObject page, string text, float x, float y, float w, float h)
     {
-        var t = Text(page.transform, "Body", text, TextAlignmentOptions.TopLeft, Color.white, 12, 26, x, y, w, h, 0, false, true);
-        t.lineSpacing = -10;
+        var t = Text(page.transform, "Body", text, TextAlignmentOptions.TopLeft, Color.white, 42, 42, x, y, w, h, 0, false, true);
+        t.lineSpacing = 0;
     }
     // art on the left, name + description on the right (72 px wide entry)
     static void Side(GameObject page, string art, string name, string desc, float x, float y)
     {
         Pic(page, art, x, y, 32, 20);
-        Text(page.transform, name + "Name", name, TextAlignmentOptions.TopLeft, Color.white, 10, 24, x + 35, y + 1, 37, 6, 0, false, true);
-        Text(page.transform, name + "Desc", desc, TextAlignmentOptions.TopLeft, Soft, 8, 18, x + 35, y + 7, 37, 12, 0, false, true);
+        Text(page.transform, name + "Name", name, TextAlignmentOptions.TopLeft, Color.white, 34, 34, x + 35, y + 1, 37, 6, 0, false, true);
+        Text(page.transform, name + "Desc", desc, TextAlignmentOptions.TopLeft, Soft, 28, 28, x + 35, y + 7, 37, 12, 0, false, true);
     }
     // art on top, name + description underneath
     static void Stack(GameObject page, string art, string name, string desc, float x, float y, float w = 50, float descH = 6)
     {
         Pic(page, art, x + (w - 28) / 2, y, 28, 17);
-        Text(page.transform, name + "Name", name, TextAlignmentOptions.Top, Color.white, 10, 22, x, y + 18, w, 5, 0, false, true);
-        Text(page.transform, name + "Desc", desc, TextAlignmentOptions.Top, Soft, 8, 16, x, y + 23, w, descH, 0, false, true);
+        Text(page.transform, name + "Name", name, TextAlignmentOptions.Top, Color.white, 34, 34, x, y + 18, w, 5, 0, false, true);
+        Text(page.transform, name + "Desc", desc, TextAlignmentOptions.Top, Soft, 28, 28, x, y + 23, w, descH, 0, false, true);
     }
     static void Pic(GameObject page, string file, float x, float y, float w, float h)
     {
@@ -174,9 +174,9 @@ public static class HowToPlayRestyle
         GameObject g = New(name, parent, false);
         var t = g.AddComponent<TextMeshProUGUI>();
         t.text = text; t.alignment = a; t.color = c; t.raycastTarget = false;
-        t.enableAutoSizing = true; t.fontSizeMin = min; t.fontSizeMax = max;
+        t.enableAutoSizing = false; t.fontSize = max;   // one fixed size per kind of text
         t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
-        t.overflowMode = TextOverflowModes.Truncate;
+        t.overflowMode = TextOverflowModes.Overflow;
         t.margin = new Vector4(0, 0, 0, bottomMargin * PX);
         var rt = (RectTransform)g.transform;
         if (parent.GetComponent<Button>() != null)
