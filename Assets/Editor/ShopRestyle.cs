@@ -266,6 +266,44 @@ public static class ShopRestyle
         Debug.Log("Shop Fixes done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    // Item cards: the name sat behind the BUY button. Shorter picture, name moved up
+    // into the gap, one fixed font size for every name.
+    [MenuItem("Tools/Restyle Shop - Fix Names")]
+    static void FixNames()
+    {
+        ShopUI shop = Object.FindObjectOfType<ShopUI>(true);
+        if (shop == null || shop.entryPrefab == null) { Debug.LogWarning("Fix Names: couldn't find the shop item template"); return; }
+        Undo.SetCurrentGroupName("Restyle Shop - Fix Names");
+        int group = Undo.GetCurrentGroup();
+        GameObject row = shop.entryPrefab;
+
+        Transform sw = row.transform.Find("Swatch");
+        if (sw != null)
+        {
+            Undo.RecordObject(sw, "Picture");
+            Place((RectTransform)sw, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -3 * PX), new Vector2(30 * PX, 35 * PX));
+            var img = sw.GetComponent<Image>();
+            if (img != null) { Undo.RecordObject(img, "Picture aspect"); img.preserveAspect = true; }
+        }
+        Transform nm = row.transform.Find("Name");
+        if (nm != null)
+        {
+            Undo.RecordObject(nm, "Name");
+            Place((RectTransform)nm, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -39 * PX), new Vector2(38 * PX, 7 * PX));
+            var t = nm.GetComponent<TMP_Text>();
+            if (t != null)
+            {
+                Undo.RecordObject(t, "Name text");
+                t.enableAutoSizing = false; t.fontSize = 26;
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.alignment = TextAlignmentOptions.Center;
+            }
+        }
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Fix Names done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     [MenuItem("Tools/Restyle Shop - Close Lower")]
     static void CloseLower()
     {
