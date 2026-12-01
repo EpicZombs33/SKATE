@@ -12,6 +12,10 @@ public class PauseMenuUI : MonoBehaviour
     public GameObject openButton;       // the MENU button (hidden while paused)
     public TMP_Text   musicValueLabel;
     public TMP_Text   sfxValueLabel;
+    public UnityEngine.UI.Image[] musicBars;   // 10 volume bars (filled in by Tools > Game Screen - 2 Pause Menu)
+    public UnityEngine.UI.Image[] sfxBars;
+    public Color barOnColor  = new Color(0.95f, 0.76f, 0.2f);
+    public Color barOffColor = new Color(0.17f, 0.19f, 0.25f);
     public string     menuSceneName = "MainMenu";
 
     const float Step = 0.1f;
@@ -56,6 +60,16 @@ public class PauseMenuUI : MonoBehaviour
     {
         if (musicValueLabel != null) musicValueLabel.text = Pct(SoundManager.GetMusicVolume());
         if (sfxValueLabel   != null) sfxValueLabel.text   = Pct(SoundManager.GetSfxVolume());
+        FillBars(musicBars, SoundManager.GetMusicVolume());
+        FillBars(sfxBars,   SoundManager.GetSfxVolume());
+    }
+
+    void FillBars(UnityEngine.UI.Image[] bars, float v)
+    {
+        if (bars == null) return;
+        int lit = Mathf.RoundToInt(Mathf.Clamp01(v) * bars.Length);
+        for (int i = 0; i < bars.Length; i++)
+            if (bars[i] != null) bars[i].color = i < lit ? barOnColor : barOffColor;
     }
 
     string Pct(float v) => Mathf.RoundToInt(Mathf.Clamp01(v) * 100f) + "%";
