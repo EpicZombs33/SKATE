@@ -83,6 +83,30 @@ public static class SettingsRestyle
         Debug.Log("Restyle Settings done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    [MenuItem("Tools/Restyle Settings - Fix Credits Button")]
+    static void FixCredits()
+    {
+        SettingsUI ui = Object.FindObjectOfType<SettingsUI>(true);
+        MenuManager mm = Object.FindObjectOfType<MenuManager>(true);
+        Transform credits = ui != null && ui.panel != null ? ui.panel.transform.Find("CreditsButton") : null;
+        if (credits == null || mm == null) { Debug.LogWarning("Fix Credits: couldn't find CreditsButton or MenuManager"); return; }
+        var btn = credits.GetComponent<Button>();
+        Undo.RecordObject(btn, "Fix Credits");
+
+        // clear every saved click action, then add the two we want
+        for (int i = btn.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+            UnityEditor.Events.UnityEventTools.RemovePersistentListener(btn.onClick, i);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(btn.onClick, mm.OpenCredits);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(btn.onClick, ui.Close);
+
+        // make sure the credits screen draws on top of Settings
+        if (mm.creditsPanel != null && ui.panel.transform.parent == mm.creditsPanel.transform.parent)
+            Undo.SetSiblingIndex(mm.creditsPanel.transform, ui.panel.transform.GetSiblingIndex() + 1, "Credits on top");
+
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Fix Credits done: CREDITS -> OpenCredits + close Settings. Press Ctrl+S to save.");
+    }
+
     [MenuItem("Tools/Restyle Settings - Deck Buttons")]
     static void DeckButtons()
     {
