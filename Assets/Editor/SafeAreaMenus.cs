@@ -68,6 +68,80 @@ public static class SafeAreaMenus
         Debug.Log("Safe Area done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    [MenuItem("Tools/Safe Area - Split Menu Background")]
+    static void SplitBackground()
+    {
+        Sprite plain = Import("Assets/Sprites/Menu/menu_bg_plain_240x135.png");
+        Sprite decor = Import("Assets/Sprites/Menu/menu_decor_240x135.png");
+        Canvas canvas = Object.FindObjectOfType<Canvas>();
+        Transform menu = canvas != null ? canvas.transform.Find("MainMenuPanel") : null;
+        Transform safe = menu != null ? menu.Find("Safe") : null;
+        if (plain == null || decor == null || safe == null) { Debug.LogWarning("Split Background: missing pictures or MainMenuPanel/Safe (run Safe Area - All Menus first)"); return; }
+
+        Undo.SetCurrentGroupName("Split Menu Background");
+        int group = Undo.GetCurrentGroup();
+
+        Image bg = menu.GetComponent<Image>();
+        Undo.RecordObject(bg, "Plain background");
+        bg.sprite = plain; bg.color = Color.white; bg.type = Image.Type.Simple; bg.preserveAspect = false;
+
+        Transform d = safe.Find("Decor");
+        GameObject g = d != null ? d.gameObject : null;
+        if (g == null)
+        {
+            g = new GameObject("Decor", typeof(RectTransform), typeof(Image));
+            Undo.RegisterCreatedObjectUndo(g, "Decor");
+            g.transform.SetParent(safe, false);
+        }
+        Stretch(g.transform);
+        var di = g.GetComponent<Image>();
+        di.sprite = decor; di.preserveAspect = true; di.raycastTarget = false; di.color = Color.white;
+        g.transform.SetAsFirstSibling();   // behind the logo and buttons
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Split Background done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // Shift right so title + buttons sit centered between the A and T cards
+    const float MenuOffsetX = 26f;
+
+    [MenuItem("Tools/Safe Area - Center Menu")]
+    static void CenterMenu()
+    {
+        Canvas canvas = Object.FindObjectOfType<Canvas>();
+        Transform safe = canvas != null ? canvas.transform.Find("MainMenuPanel/Safe") : null;
+        if (safe == null) { Debug.LogWarning("Center Menu: couldn't find MainMenuPanel/Safe"); return; }
+
+        Undo.SetCurrentGroupName("Center Menu");
+        int group = Undo.GetCurrentGroup();
+        foreach (string n in new[] { "ButtonGroup", "TitleLogo" })
+        {
+            Transform t = safe.Find(n);
+            if (t == null) { Debug.LogWarning("Center Menu: couldn't find " + n); continue; }
+            var rt = (RectTransform)t; Undo.RecordObject(rt, "Center " + n);
+            float w = rt.rect.width;
+            rt.anchorMin = new Vector2(0.5f, rt.anchorMin.y); rt.anchorMax = new Vector2(0.5f, rt.anchorMax.y);
+            rt.pivot = new Vector2(0.5f, rt.pivot.y);
+            rt.sizeDelta = new Vector2(w, rt.sizeDelta.y);
+            rt.anchoredPosition = new Vector2(MenuOffsetX, rt.anchoredPosition.y);
+            Debug.Log("Center Menu: centered " + n);
+        }
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Center Menu done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static Sprite Import(string path)
+    {
+        var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (imp == null) return null;
+        imp.textureType = TextureImporterType.Sprite; imp.spriteImportMode = SpriteImportMode.Single;
+        imp.filterMode = FilterMode.Point; imp.textureCompression = TextureImporterCompression.Uncompressed;
+        imp.mipmapEnabled = false; imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
     // Moves every child of the panel into a "Safe" child with SafeArea.cs.
     // If backdrop is given, the panel's frame moves onto Safe and the panel becomes plain dark.
     static void Wrap(Transform panel, Color? backdrop)
