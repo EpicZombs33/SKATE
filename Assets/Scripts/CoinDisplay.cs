@@ -9,6 +9,7 @@ using TMPro;
 public class CoinDisplay : MonoBehaviour
 {
     public TMP_Text text;
+    public bool numberOnly = false;   // true = just "180" (the coin icon says what it is)
 
     void Awake()
     {
@@ -30,6 +31,6 @@ public class CoinDisplay : MonoBehaviour
 
     void Refresh()
     {
-        if (text != null) text.text = Economy.Coins + " " + Economy.TokenName;
+        if (text != null) text.text = numberOnly ? Economy.Coins.ToString() : Economy.Coins + " " + Economy.TokenName;
     }
 }

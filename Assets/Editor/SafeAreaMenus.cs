@@ -104,7 +104,7 @@ public static class SafeAreaMenus
     }
 
     // Shift right so title + buttons sit centered between the A and T cards
-    const float MenuOffsetX = 26f;
+    const float MenuOffsetX = 0f;
 
     [MenuItem("Tools/Safe Area - Center Menu")]
     static void CenterMenu()
