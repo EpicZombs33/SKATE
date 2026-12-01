@@ -19,6 +19,7 @@ public class LetterTrackerUI : MonoBehaviour
     [Header("Assign one TMP text per player panel")]
     [Tooltip("Human bottom panel")]
     public TextMeshProUGUI playerLettersText;
+    public bool playerTwoLines = false;   // "YOU" on top, letters underneath (for the plate)
 
     [Tooltip("AI 1 top panel")]
     public TextMeshProUGUI ai1LettersText;
@@ -65,7 +66,9 @@ public class LetterTrackerUI : MonoBehaviour
             }
 
         if (players.Count > 0 && playerLettersText != null)
-            playerLettersText.text = "YOU: " + GetLetterDisplay(players[0]);
+            playerLettersText.text = playerTwoLines
+                ? "YOU\n" + GetLetterDisplay(players[0])
+                : "YOU: " + GetLetterDisplay(players[0]);
 
         if (players.Count > 1 && ai1LettersText != null)
             ai1LettersText.text = GetLetterDisplay(players[1]);

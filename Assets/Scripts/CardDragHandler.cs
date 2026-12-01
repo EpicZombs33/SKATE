@@ -60,6 +60,7 @@ public class CardDragHandler : MonoBehaviour,
         // Move onto drag layer — renders above all other UI
         EnsureDragLayer();
         transform.SetParent(dragLayer, worldPositionStays: true);
+        rt.localRotation = Quaternion.identity;   // straighten a fanned card while dragging
 
         // Semi-transparent + let raycasts pass through to the drop zone below
         canvasGroup.alpha          = 0.82f;

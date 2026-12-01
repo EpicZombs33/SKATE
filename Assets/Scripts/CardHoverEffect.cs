@@ -24,6 +24,9 @@ public class CardHoverEffect : MonoBehaviour,
     bool    hovering;
     bool    ready;
 
+    /// <summary>True while the pointer / finger is on this card (HandFanLayout pops it up).</summary>
+    public bool IsHovering => hovering;
+
     void Start()
     {
         rt = (RectTransform)transform;

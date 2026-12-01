@@ -256,7 +256,7 @@ public static class GameScreenRestyle
         foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
         {
             Undo.RecordObject(t, "Deck label");
-            t.text = word;
+            if (word != null) t.text = word;
             Fixed(t, 34, TextAlignmentOptions.Center, Color.white);
             t.margin = Vector4.zero;
             var trt = (RectTransform)t.transform; Undo.RecordObject(trt, "Deck label area");
@@ -562,6 +562,140 @@ public static class GameScreenRestyle
         Undo.CollapseUndoOperations(group);
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         Debug.Log("Empty Discard Slot done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // Step 6: the whole bottom of the screen.
+    //   Hand: no dark strip, bigger cards in a gentle overlapping fan, centered (HandFanLayout).
+    //   Left column: your skater above a plate with YOU + your letters.
+    //   Right column: POWER-UPS on top, TAKE LETTER and END TURN skateboard buttons under it.
+    //   Turn message: centered between the piles and your hand.
+    [MenuItem("Tools/Game Screen - 6 Bottom Area")]
+    static void BottomArea()
+    {
+        Transform safe = SafeArea();
+        if (safe == null) return;
+        Sprite tile = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Sprite deck  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_white.png");
+        Sprite wheels= AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_wheels.png");
+        if (deck == null || wheels == null) { Debug.LogWarning("Bottom Area: missing deck button sprites"); return; }
+
+        Undo.SetCurrentGroupName("Game Screen - 6 Bottom Area");
+        int group = Undo.GetCurrentGroup();
+        const float col = 42f;   // side column width, art pixels
+
+        // ── hand ────────────────────────────────────────────────
+        GameObject hand = Find("HandPanel");
+        if (hand != null)
+        {
+            foreach (var lg in hand.GetComponents<HorizontalOrVerticalLayoutGroup>()) Undo.DestroyObjectImmediate(lg);
+            foreach (var f in hand.GetComponents<ContentSizeFitter>()) Undo.DestroyObjectImmediate(f);
+            var hImg = hand.GetComponent<Image>();
+            if (hImg != null) { Undo.RecordObject(hImg, "No strip"); hImg.color = new Color(0, 0, 0, 0); hImg.raycastTarget = false; }
+            var fan = hand.GetComponent<HandFanLayout>();
+            if (fan == null) fan = Undo.AddComponent<HandFanLayout>(hand);
+            var rt = (RectTransform)hand.transform; Undo.RecordObject(rt, "Hand place");
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0);
+            rt.sizeDelta = new Vector2(860, 240);
+            rt.anchoredPosition = new Vector2(0, 12);
+            rt.localScale = Vector3.one * 1.3f;
+            Debug.Log("Bottom Area: hand fanned");
+        }
+        else Debug.LogWarning("Bottom Area: couldn't find HandPanel");
+
+        // ── turn message ────────────────────────────────────────
+        GameObject status = Find("StatusText");
+        if (status != null)
+        {
+            var rt = (RectTransform)status.transform; Undo.RecordObject(rt, "Status place");
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0);
+            rt.sizeDelta = new Vector2(1120, 64); rt.anchoredPosition = new Vector2(0, 46 * PX);
+            var t = status.GetComponent<TMP_Text>();
+            if (t != null) { Undo.RecordObject(t, "Status text"); Fixed(t, 30, TextAlignmentOptions.Center, new Color(0.95f, 0.76f, 0.2f)); }
+        }
+
+        // ── left column: your skater + YOU plate ────────────────
+        LetterTrackerUI tracker = Object.FindObjectOfType<LetterTrackerUI>(true);
+        GameObject you = Find("PlayerScoreText");
+        GameObject plate = Child(safe, "YouPlate", typeof(Image));
+        var prt = (RectTransform)plate.transform; Undo.RecordObject(prt, "You plate");
+        prt.anchorMin = prt.anchorMax = prt.pivot = Vector2.zero;
+        prt.sizeDelta = new Vector2(col * PX, 14 * PX); prt.anchoredPosition = new Vector2(1 * PX, 1 * PX);
+        prt.localRotation = Quaternion.identity; prt.localScale = Vector3.one;
+        var pi = plate.GetComponent<Image>();
+        pi.sprite = tile; pi.type = Image.Type.Sliced; pi.pixelsPerUnitMultiplier = MULT; pi.color = new Color(0.10f, 0.11f, 0.18f); pi.raycastTarget = false;
+        if (you != null)
+        {
+            foreach (var le in you.GetComponents<LayoutElement>()) { Undo.RecordObject(le, "Ignore layout"); le.ignoreLayout = true; }
+            Undo.SetTransformParent(you.transform, plate.transform, false, "YOU into plate");
+            Fill(you, 0, 0);
+            var t = you.GetComponent<TMP_Text>();
+            if (t != null) { Undo.RecordObject(t, "YOU text"); Fixed(t, 26, TextAlignmentOptions.Center, new Color(0.95f, 0.76f, 0.2f)); t.richText = true; t.lineSpacing = -10; }
+        }
+        if (tracker != null) { Undo.RecordObject(tracker, "Two lines"); tracker.playerTwoLines = true; }
+        // the idle skater is drawn in layers — move them all together above the plate
+        foreach (string n in new[] { "BoardLayer", "WheelsLayer", "DeckGraphicLayer", "DeckDesignLayer", "IdleSkaterUIImage" })
+        {
+            foreach (var tr in Resources.FindObjectsOfTypeAll<Transform>())
+            {
+                if (tr.name != n || EditorUtility.IsPersistent(tr) || !tr.gameObject.scene.IsValid() || tr.parent != safe) continue;
+                var rt = (RectTransform)tr; Undo.RecordObject(rt, "Skater place");
+                rt.anchorMin = rt.anchorMax = Vector2.zero; rt.pivot = new Vector2(0.5f, 0);
+                rt.sizeDelta = new Vector2(160, 160);
+                rt.anchoredPosition = new Vector2((1 + col / 2) * PX, 16 * PX);
+            }
+        }
+
+        // ── right column: POWER-UPS + skateboard buttons ────────
+        GameObject end  = Find("EndTurnButton");
+        GameObject take = Find("TakeLetterButton");
+        if (end != null)  RightDeck(end,  deck, wheels, new Color(0.18f, 0.62f, 0.28f), 1, col);
+        if (take != null) RightDeck(take, deck, wheels, new Color(0.72f, 0.16f, 0.16f), 20, col);
+
+        GameObject bar = Find("PowerUpBar");
+        if (bar != null)
+        {
+            if (bar.transform.parent != safe) Undo.SetTransformParent(bar.transform, safe, false, "Power-ups into safe area");
+            var rt = (RectTransform)bar.transform; Undo.RecordObject(rt, "Power-ups place");
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1, 0);
+            rt.anchoredPosition = new Vector2(0, 40 * PX);
+            Transform toggle = bar.transform.Find("ToggleButton");
+            if (toggle != null)
+            {
+                var trt = (RectTransform)toggle; Undo.RecordObject(trt, "Toggle size");
+                trt.sizeDelta = new Vector2(col * PX, 9 * PX);
+                var ti = toggle.GetComponent<Image>();
+                if (ti != null) { Undo.RecordObject(ti, "Toggle art"); ti.sprite = tile; ti.type = Image.Type.Sliced; ti.pixelsPerUnitMultiplier = MULT; ti.color = new Color(0.85f, 0.63f, 0.12f); }
+                foreach (var t in toggle.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    Undo.RecordObject(t, "Toggle label");
+                    Fixed(t, 26, TextAlignmentOptions.Center, new Color(0.16f, 0.11f, 0.02f));
+                    Fill(t.gameObject, 0, 0);
+                }
+                var b = toggle.GetComponent<Button>();
+                if (b != null) { Undo.RecordObject(b, "Toggle tint"); var cb = b.colors; cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = new Color(0.92f, 0.92f, 0.92f); cb.pressedColor = new Color(0.75f, 0.75f, 0.75f); b.colors = cb; }
+            }
+            Undo.SetSiblingIndex(bar.transform, safe.childCount - 1, "Power-ups on top");
+        }
+        else Debug.LogWarning("Bottom Area: couldn't find PowerUpBar");
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Bottom Area done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // A skateboard button in the bottom-right column, y = art pixels from the bottom.
+    static void RightDeck(GameObject go, Sprite deck, Sprite wheels, Color tint, float y, float col)
+    {
+        DeckButton(go, deck, wheels, tint, 0, 0, null);
+        var rt = (RectTransform)go.transform; Undo.RecordObject(rt, "Right column");
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1, 0);
+        rt.sizeDelta = new Vector2(col * PX, 152);
+        rt.anchoredPosition = new Vector2(0, y * PX);
+        foreach (var t in go.GetComponentsInChildren<TMP_Text>(true))
+        {
+            Undo.RecordObject(t, "Deck label size"); t.fontSize = 30;
+            var trt = (RectTransform)t.transform; trt.offsetMin = new Vector2(40, 0); trt.offsetMax = new Vector2(-40, 0);
+        }
     }
 
     // ── helpers ──────────────────────────────────────────────────
