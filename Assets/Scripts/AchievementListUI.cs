@@ -38,6 +38,15 @@ public class AchievementListUI : MonoBehaviour
     [Tooltip("The 'Achievements' open button — auto-hidden while the panel is open.")]
     public GameObject openButton;
 
+    [Header("Pixel Style (optional — set by Tools > Restyle Achievements)")]
+    public Sprite medalUnlocked;
+    public Sprite medalLocked;
+    public Image  progressFill;          // Image Type = Filled, Horizontal
+    public Color  rowUnlockedColor  = new Color(0.17f, 0.18f, 0.24f);
+    public Color  rowLockedColor    = new Color(0.13f, 0.14f, 0.19f);
+    public Color  tagUnlockedColor  = new Color(0.18f, 0.62f, 0.28f);
+    public Color  tagLockedColor    = new Color(0.23f, 0.24f, 0.31f);
+
     [Header("Style")]
     public Color unlockedColor = new Color(1f, 0.84f, 0.30f);   // gold
     public Color lockedColor   = new Color(1f, 1f, 1f, 0.35f);  // dimmed
@@ -100,14 +109,43 @@ public class AchievementListUI : MonoBehaviour
             SetChild(row, "Title",  def.title, got);
             SetChild(row, "Desc",   def.desc,  got);
             SetChild(row, "Status", got ? "UNLOCKED" : "LOCKED", got);
+            StyleRow(row, got);
         }
 
         if (headerText != null)
             headerText.text = unlocked + " / " + AchievementManager.All.Length + " unlocked";
+        if (progressFill != null && AchievementManager.All.Length > 0)
+            progressFill.fillAmount = (float)unlocked / AchievementManager.All.Length;
 
         // Force the scroll content to recompute its height so the rows are visible.
         if (contentParent is RectTransform crt)
             LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+    }
+
+    // Medal, row brightness and status tag color (only if those pieces exist).
+    void StyleRow(GameObject row, bool unlocked)
+    {
+        Image bg = row.GetComponent<Image>();
+        if (bg != null && medalUnlocked != null) bg.color = unlocked ? rowUnlockedColor : rowLockedColor;
+
+        Transform medal = row.transform.Find("Medal");
+        if (medal != null)
+        {
+            Image m = medal.GetComponent<Image>();
+            if (m != null) m.sprite = unlocked ? medalUnlocked : medalLocked;
+        }
+        Transform tag = row.transform.Find("StatusTile");
+        if (tag != null)
+        {
+            Image t = tag.GetComponent<Image>();
+            if (t != null) t.color = unlocked ? tagUnlockedColor : tagLockedColor;
+        }
+        Transform status = row.transform.Find("StatusTile/Status");
+        if (status != null)
+        {
+            TMP_Text st = status.GetComponent<TMP_Text>();
+            if (st != null) { st.text = unlocked ? "UNLOCKED" : "LOCKED"; st.color = unlocked ? Color.white : new Color(0.75f, 0.77f, 0.83f); }
+        }
     }
 
     void SetChild(GameObject row, string childName, string text, bool unlocked)

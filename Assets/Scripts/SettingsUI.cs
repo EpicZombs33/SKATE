@@ -13,6 +13,12 @@ public class SettingsUI : MonoBehaviour
     public TMP_Text   sfxValueLabel;
     public TMP_Text   resetLabel;
 
+    [Header("Pixel Style (optional — set by Tools > Restyle Settings)")]
+    public UnityEngine.UI.Image[] musicBars;   // 10 volume bars
+    public UnityEngine.UI.Image[] sfxBars;     // 10 volume bars
+    public Color barOnColor  = new Color(0.95f, 0.76f, 0.20f);
+    public Color barOffColor = new Color(0.17f, 0.19f, 0.25f);
+
     const float Step = 0.1f;
     bool resetArmed;
 
@@ -46,6 +52,16 @@ public class SettingsUI : MonoBehaviour
     {
         if (musicValueLabel != null) musicValueLabel.text = Pct(SoundManager.GetMusicVolume());
         if (sfxValueLabel   != null) sfxValueLabel.text   = Pct(SoundManager.GetSfxVolume());
+        FillBars(musicBars, SoundManager.GetMusicVolume());
+        FillBars(sfxBars,   SoundManager.GetSfxVolume());
+    }
+
+    void FillBars(UnityEngine.UI.Image[] bars, float v)
+    {
+        if (bars == null) return;
+        int lit = Mathf.RoundToInt(Mathf.Clamp01(v) * bars.Length);
+        for (int i = 0; i < bars.Length; i++)
+            if (bars[i] != null) bars[i].color = i < lit ? barOnColor : barOffColor;
     }
 
     string Pct(float v) => Mathf.RoundToInt(Mathf.Clamp01(v) * 100f) + "%";
@@ -73,6 +89,9 @@ public class SettingsUI : MonoBehaviour
     void UpdateResetLabel()
     {
         if (resetLabel != null)
-            resetLabel.text = resetArmed ? "TAP AGAIN TO CONFIRM" : "RESET PROGRESS";
+        {
+            resetLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;   // keep it on one line
+            resetLabel.text = resetArmed ? "SURE?" : "DELETE DATA";
+        }
     }
 }

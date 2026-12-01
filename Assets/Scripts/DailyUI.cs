@@ -25,6 +25,13 @@ public class DailyUI : MonoBehaviour
     public Button[]    missionClaim    = new Button[3];
     public TMP_Text[]  missionStatus   = new TMP_Text[3];   // "CLAIM" / "DONE" / ""
 
+    [Header("Pixel Style (optional — set by Tools > Restyle Daily)")]
+    public Image[] streakDays;                 // 7 day boxes
+    public Image[] missionBars;                // 3 progress fills (Image Type = Filled)
+    public Color dayDoneColor   = new Color(0.18f, 0.62f, 0.28f);
+    public Color dayTodayColor  = new Color(0.95f, 0.45f, 0.10f);
+    public Color dayFutureColor = new Color(0.17f, 0.19f, 0.25f);
+
     void Awake()
     {
         Instance = this;
@@ -53,7 +60,10 @@ public class DailyUI : MonoBehaviour
 
         // Streak + login reward
         if (streakLabel      != null) streakLabel.text      = "Login Streak: " + dm.Streak + " day" + (dm.Streak == 1 ? "" : "s");
-        if (loginRewardLabel != null) loginRewardLabel.text = "Daily Login Bonus: +" + dm.LoginReward + " " + Economy.TokenName;
+        if (loginRewardLabel != null) loginRewardLabel.text = streakDays != null && streakDays.Length > 0
+            ? "+" + dm.LoginReward + " tokens"
+            : "Daily Login Bonus: +" + dm.LoginReward + " " + Economy.TokenName;
+        StyleStreak(dm);
         if (claimLoginButton != null)
         {
             claimLoginButton.interactable = !dm.LoginClaimed;
@@ -73,12 +83,31 @@ public class DailyUI : MonoBehaviour
             if (missionTitles[i]   != null) missionTitles[i].text   = def.title;
             if (missionDescs[i]    != null) missionDescs[i].text    = def.desc;
             if (missionProgress[i] != null) missionProgress[i].text = progress + "/" + def.goal + "  +" + def.reward + " tokens";
+            if (missionBars != null && i < missionBars.Length && missionBars[i] != null)
+                missionBars[i].fillAmount = def.goal > 0 ? Mathf.Clamp01((float)progress / def.goal) : 0f;
             if (missionClaim[i]    != null)
             {
                 missionClaim[i].interactable = complete && !claimed;
                 Tint(missionClaim[i], complete && !claimed);
             }
             if (missionStatus[i]   != null) missionStatus[i].text   = claimed ? "DONE" : (complete ? "CLAIM" : "IN PROGRESS");
+        }
+    }
+
+    // 7-day streak boxes: green = claimed, orange = today (not claimed yet), gray = ahead.
+    void StyleStreak(DailyManager dm)
+    {
+        if (streakDays == null || streakDays.Length == 0) return;
+        int today = Mathf.Max(0, dm.Streak - 1) % streakDays.Length;   // which box is today
+        for (int d = 0; d < streakDays.Length; d++)
+        {
+            Image box = streakDays[d];
+            if (box == null) continue;
+            bool done = d < today || (d == today && dm.LoginClaimed);
+            bool isToday = d == today && !dm.LoginClaimed;
+            box.color = done ? dayDoneColor : (isToday ? dayTodayColor : dayFutureColor);
+            TMP_Text label = box.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "D" + (d + 1);
         }
     }
 

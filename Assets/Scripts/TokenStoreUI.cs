@@ -15,6 +15,12 @@ public class TokenStoreUI : MonoBehaviour
     public TMP_Text   balanceText;     // optional balance shown on the panel
     public GameObject openButton;      // the GET TOKENS button (hidden while open)
 
+    [Header("Pixel Style (optional — set by Tools > Restyle Token Store)")]
+    public Sprite   adIcon;                 // TV icon for the Watch Ad card
+    public Sprite[] packIcons;              // coin piles, one per pack (same order as TokenStore.Packs)
+    public Color[]  ribbonColors;           // ribbon color per pack (same order)
+    public Color    adRibbonColor = new Color(0.95f, 0.45f, 0.10f);
+
     void Awake()
     {
         if (panel != null) panel.SetActive(false);
@@ -86,6 +92,11 @@ public class TokenStoreUI : MonoBehaviour
     {
         SetText(row, "Amount", p.tokens + " " + Economy.TokenName);
         SetText(row, "Bonus", p.bonusLabel);
+        int idx = System.Array.IndexOf(TokenStore.Packs, p);
+        StyleCard(row, p.tokens,
+                  packIcons != null && idx >= 0 && idx < packIcons.Length ? packIcons[idx] : null,
+                  p.bonusLabel,
+                  ribbonColors != null && idx >= 0 && idx < ribbonColors.Length ? ribbonColors[idx] : adRibbonColor);
 
         Transform btnT = row.transform.Find("BuyButton");
         Button   btn = btnT != null ? btnT.GetComponent<Button>() : null;
@@ -105,6 +116,7 @@ public class TokenStoreUI : MonoBehaviour
         int amount = AdsManager.Instance != null ? AdsManager.Instance.rewardAmount : 150;
         SetText(row, "Amount", amount + " " + Economy.TokenName);
         SetText(row, "Bonus", "WATCH AD");
+        StyleCard(row, amount, adIcon, "WATCH AD", adRibbonColor);
 
         bool ready = AdsManager.Instance != null && AdsManager.Instance.IsReady();
 
@@ -137,6 +149,37 @@ public class TokenStoreUI : MonoBehaviour
             return;
         }
         IAPManager.Instance.Buy(pack.id);
+    }
+
+    // Card look: icon, "600 / tokens" amount, and a colored ribbon (hidden when there's no tag).
+    // Does nothing unless the pixel style has been set up.
+    void StyleCard(GameObject row, int tokens, Sprite icon, string tag, Color ribbon)
+    {
+        if (adIcon == null) return;
+
+        Transform iconT = row.transform.Find("Icon");
+        if (iconT != null)
+        {
+            Image img = iconT.GetComponent<Image>();
+            if (img != null) { img.sprite = icon; img.enabled = icon != null; }
+        }
+
+        SetText(row, "Amount", tokens + "\n<size=55%><color=#BEC3D2>tokens</color></size>");
+
+        Transform rib = row.transform.Find("Ribbon");
+        if (rib != null)
+        {
+            bool show = !string.IsNullOrEmpty(tag);
+            rib.gameObject.SetActive(show);
+            Image ri = rib.GetComponent<Image>();
+            if (ri != null) ri.color = ribbon;
+            Transform bonus = rib.Find("Bonus");
+            if (bonus != null)
+            {
+                TMP_Text bt = bonus.GetComponent<TMP_Text>();
+                if (bt != null) bt.text = tag;
+            }
+        }
     }
 
     void SetText(GameObject row, string childName, string value)
