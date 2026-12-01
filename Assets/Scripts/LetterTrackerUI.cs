@@ -98,9 +98,9 @@ public class LetterTrackerUI : MonoBehaviour
             }
             else
             {
-                // Not earned yet — grey placeholder
-                string color = player.isEliminated ? "#333333" : "#555555";
-                display += "<color=" + color + ">_</color> ";
+                // Not earned yet — the letter in dim grey, so you can read S K A T E at a glance
+                string color = player.isEliminated ? "#3A3D48" : "#5F6475";
+                display += "<color=" + color + "><b>" + letters[i] + "</b></color> ";
             }
         }
 

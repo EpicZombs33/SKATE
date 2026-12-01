@@ -467,6 +467,22 @@ public static class GameScreenRestyle
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
     }
 
+    // Step 4b: AI nicknames a bit bigger (26 -> 32).
+    [MenuItem("Tools/Game Screen - 4b Bigger AI Names")]
+    static void BiggerNames()
+    {
+        for (int n = 1; n <= 3; n++)
+        {
+            GameObject label = Find("AI" + n + "Label");
+            var t = label != null ? label.GetComponent<TMP_Text>() : null;
+            if (t == null) { Debug.LogWarning("Bigger Names: couldn't find AI" + n + "Label"); continue; }
+            Undo.RecordObject(t, "Bigger name");
+            t.enableAutoSizing = false; t.fontSize = 32;
+        }
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Bigger AI Names done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
