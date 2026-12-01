@@ -161,6 +161,11 @@ public class PowerUpManager : MonoBehaviour
     void SetLabel(TMP_Text label, string name, string id)
     {
         if (label != null)
-            label.text = name + "\n<size=60%>x" + ShopInventory.GetCount(id) + "</size>";
+        {
+            int n = ShopInventory.GetCount(id);
+            // none left = dimmed tile text, so it's clear at a glance what you can use
+            string c = n > 0 ? "#FFFFFF" : "#8A8FA0";
+            label.text = "<color=" + c + ">" + name + "\n<size=80%>x" + n + "</size></color>";
+        }
     }
 }

@@ -719,6 +719,64 @@ public static class GameScreenRestyle
         Debug.Log("Hand Fit done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    // Step 7: the POWER-UPS pop-up — a dark panel right above the gold button with
+    // two columns of slate tiles (name + how many you have), all the same size and font.
+    [MenuItem("Tools/Game Screen - 7 Power-Ups Menu")]
+    static void PowerUpsMenu()
+    {
+        GameObject panel = Find("PowerUpsPanel");
+        if (panel == null) { Debug.LogWarning("Power-Ups Menu: couldn't find PowerUpsPanel — is the Game scene open?"); return; }
+        Sprite tile = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Undo.SetCurrentGroupName("Game Screen - 7 Power-Ups Menu");
+        int group = Undo.GetCurrentGroup();
+
+        const float cellW = 34, cellH = 12, gap = 2, pad = 3;   // art pixels
+        var grid = panel.GetComponent<GridLayoutGroup>();
+        if (grid == null) grid = Undo.AddComponent<GridLayoutGroup>(panel);
+        Undo.RecordObject(grid, "Grid");
+        grid.cellSize = new Vector2(cellW * PX, cellH * PX);
+        grid.spacing = new Vector2(gap * PX, gap * PX);
+        grid.padding = new RectOffset((int)(pad * PX), (int)(pad * PX), (int)(pad * PX), (int)(pad * PX));
+        grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+        grid.childAlignment = TextAnchor.UpperCenter;
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 2;
+
+        int count = 0;
+        foreach (Transform c in panel.transform) if (c.gameObject.activeSelf) count++;
+        int rows = Mathf.CeilToInt(count / 2f);
+        var rt = (RectTransform)panel.transform; Undo.RecordObject(rt, "Panel place");
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1, 0);
+        rt.sizeDelta = new Vector2((2 * cellW + gap + 2 * pad) * PX, (rows * cellH + (rows - 1) * gap + 2 * pad) * PX);
+        rt.anchoredPosition = new Vector2(0, 11 * PX);   // just above the gold POWER-UPS button
+
+        var img = panel.GetComponent<Image>();
+        if (img == null) img = Undo.AddComponent<Image>(panel);
+        Undo.RecordObject(img, "Panel bg");
+        img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = MULT;
+        img.color = new Color(0.08f, 0.09f, 0.13f, 0.96f); img.raycastTarget = true;
+
+        foreach (Transform c in panel.transform)
+        {
+            var bi = c.GetComponent<Image>();
+            if (bi != null) { Undo.RecordObject(bi, "Tile"); bi.sprite = tile; bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = MULT; bi.color = Slate; }
+            var b = c.GetComponent<Button>();
+            if (b != null) { Undo.RecordObject(b, "Tile tint"); var cb = b.colors; cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = new Color(0.9f, 0.9f, 0.9f); cb.pressedColor = new Color(0.75f, 0.75f, 0.75f); cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.6f); b.colors = cb; }
+            foreach (var t in c.GetComponentsInChildren<TMP_Text>(true))
+            {
+                Undo.RecordObject(t, "Tile label");
+                t.enableAutoSizing = false; t.fontSize = 26; t.color = Color.white;
+                t.alignment = TextAlignmentOptions.Center; t.textWrappingMode = TextWrappingModes.Normal;
+                t.lineSpacing = -20; t.richText = true;
+                Fill(t.gameObject, 0, 0);
+            }
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Power-Ups Menu done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
