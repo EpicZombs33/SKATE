@@ -66,6 +66,76 @@ public static class DifficultyRestyle
         Debug.Log("Restyle Difficulty done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    [MenuItem("Tools/Restyle Difficulty - Deck Buttons")]
+    static void DeckButtons()
+    {
+        Sprite deck   = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_white.png");
+        Sprite wheels = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_wheels.png");
+        GameObject panel = Find("DifficultyPanel");
+        if (deck == null || wheels == null || panel == null) { Debug.LogWarning("Difficulty Decks: missing deck sprites or DifficultyPanel"); return; }
+
+        Undo.SetCurrentGroupName("Restyle Difficulty - Deck Buttons");
+        int group = Undo.GetCurrentGroup();
+
+        DeckOnCard(panel, "EasyButton",   deck, wheels, new Color(0.18f, 0.62f, 0.28f));
+        DeckOnCard(panel, "MediumButton", deck, wheels, new Color(0.85f, 0.63f, 0.12f));
+        DeckOnCard(panel, "HardButton",   deck, wheels, new Color(0.72f, 0.16f, 0.16f));
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Difficulty Decks done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static void DeckOnCard(GameObject panel, string btnName, Sprite deck, Sprite wheels, Color color)
+    {
+        Transform bt = null;
+        foreach (var t in panel.GetComponentsInChildren<Transform>(true)) if (t.name == btnName) { bt = t; break; }
+        if (bt == null) { Debug.LogWarning("Difficulty Decks: couldn't find " + btnName); return; }
+
+        // description up a little so it clears the board
+        Transform d = bt.Find("Desc");
+        if (d != null)
+        {
+            var drt = (RectTransform)d; Undo.RecordObject(drt, "Desc");
+            drt.anchoredPosition = new Vector2(0, -43 * PX); drt.sizeDelta = new Vector2(52 * PX, 11 * PX);
+        }
+
+        // name tile -> deck (50 x 19 px), bottom-center of the card
+        Transform n = bt.Find("NameTile");
+        if (n == null) { Debug.LogWarning("Difficulty Decks: run Tools > Restyle Difficulty first"); return; }
+        var ni = n.GetComponent<Image>();
+        Undo.RecordObject(ni, "Deck");
+        ni.sprite = deck; ni.type = Image.Type.Sliced; ni.pixelsPerUnitMultiplier = MULT; ni.color = color;
+        var nrt = (RectTransform)n; Undo.RecordObject(nrt, "Deck place");
+        nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0); nrt.pivot = new Vector2(0.5f, 0);
+        nrt.sizeDelta = new Vector2(50 * PX, 19 * PX); nrt.anchoredPosition = new Vector2(0, 2 * PX);
+
+        Transform wt = n.Find("Wheels");
+        GameObject w = wt != null ? wt.gameObject : null;
+        if (w == null)
+        {
+            w = new GameObject("Wheels", typeof(RectTransform), typeof(Image));
+            Undo.RegisterCreatedObjectUndo(w, "Wheels");
+            w.transform.SetParent(n, false);
+        }
+        var wrt = (RectTransform)w.transform;
+        wrt.anchorMin = Vector2.zero; wrt.anchorMax = Vector2.one; wrt.offsetMin = Vector2.zero; wrt.offsetMax = Vector2.zero;
+        var wi = w.GetComponent<Image>();
+        wi.sprite = wheels; wi.type = Image.Type.Sliced; wi.pixelsPerUnitMultiplier = MULT; wi.color = Color.white; wi.raycastTarget = false;
+
+        // name centered on the board part (between the kicktails, above the wheels)
+        Transform label = bt.Find("Label");
+        if (label != null)
+        {
+            var lrt = (RectTransform)label; Undo.RecordObject(lrt, "Label");
+            lrt.anchorMin = lrt.anchorMax = new Vector2(0.5f, 0); lrt.pivot = new Vector2(0.5f, 0.5f);
+            lrt.sizeDelta = new Vector2(34 * PX, 7 * PX); lrt.anchoredPosition = new Vector2(0, (2 + 11) * PX);
+            var lt = label.GetComponent<TMP_Text>();
+            if (lt != null) { Undo.RecordObject(lt, "Label"); lt.alignment = TextAlignmentOptions.Center; lt.color = Color.white; }
+            label.SetAsLastSibling();
+        }
+    }
+
     static void MakeCard(GameObject panel, string btnName, string title, string desc, string avatar, Color color, Sprite card, Sprite tile)
     {
         Transform bt = null;
