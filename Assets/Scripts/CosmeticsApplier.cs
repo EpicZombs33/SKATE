@@ -62,11 +62,15 @@ public class CosmeticsApplier : MonoBehaviour
         ShopItem back = ShopInventory.GetEquipped(ShopCategory.CardBack);
         if (back == null) return;
         Color color = back.previewColor;
+        Sprite art = Resources.Load<Sprite>("ShopPreviews/" + back.id);   // real card back art (null = plain color)
 
         // Draw pile: cover the top card with a solid back (face-down look + bug fix)
         if (DrawPileUI.Instance != null && DrawPileUI.Instance.topCard != null)
         {
-            ApplyBackOverlay(DrawPileUI.Instance.topCard, color);
+            ApplyBackOverlay(DrawPileUI.Instance.topCard, color, art);
+            if (DrawPileUI.Instance.stackLayers != null)
+                foreach (GameObject layer in DrawPileUI.Instance.stackLayers)
+                    SetBack(layer, color, art);
 
             // Keep the count label on top of the new back
             if (DrawPileUI.Instance.countText != null)
@@ -77,16 +81,12 @@ public class CosmeticsApplier : MonoBehaviour
         if (DiscardPileUI.Instance != null && DiscardPileUI.Instance.stackLayers != null)
         {
             foreach (GameObject layer in DiscardPileUI.Instance.stackLayers)
-            {
-                if (layer == null) continue;
-                Image img = layer.GetComponent<Image>();
-                if (img != null) img.color = color;
-            }
+                SetBack(layer, color, art);
         }
     }
 
     // Ensures a full-rect "CardBackOverlay" image sits on top of the given card.
-    void ApplyBackOverlay(GameObject card, Color color)
+    void ApplyBackOverlay(GameObject card, Color color, Sprite art = null)
     {
         Transform existing = card.transform.Find("CardBackOverlay");
         GameObject overlay = existing != null
@@ -103,8 +103,19 @@ public class CosmeticsApplier : MonoBehaviour
 
         Image img = overlay.GetComponent<Image>();
         if (img == null) img = overlay.AddComponent<Image>();
-        img.color = color;
+        img.sprite = art;
+        img.color = art != null ? Color.white : color;
 
         overlay.transform.SetAsLastSibling(); // render above the (buggy) face-up content
+    }
+
+    // A face-down layer: the card back art if there is one, otherwise the plain back color.
+    void SetBack(GameObject layer, Color color, Sprite art)
+    {
+        if (layer == null) return;
+        Image img = layer.GetComponent<Image>();
+        if (img == null) return;
+        img.sprite = art;
+        img.color = art != null ? Color.white : color;
     }
 }

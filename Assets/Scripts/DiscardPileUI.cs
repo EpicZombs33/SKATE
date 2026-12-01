@@ -21,6 +21,7 @@ public class DiscardPileUI : MonoBehaviour
 
     [Header("Card Prefab (shows last played card face-up)")]
     public GameObject cardPrefab;
+    public float topCardScale = 0.88f;   // how big the face-up card shows on the pile
 
     [Header("Stack Depth Visuals (face-down Images behind the top card)")]
     public GameObject[] stackLayers;
@@ -85,7 +86,7 @@ public class DiscardPileUI : MonoBehaviour
                 // (Force-resizing to a shorter frame pulled the footer up into the description
                 // and clipped the text.)
                 rt.sizeDelta        = new Vector2(148f, 220f);
-                rt.localScale       = new Vector3(0.88f, 0.88f, 1f);
+                rt.localScale       = new Vector3(topCardScale, topCardScale, 1f);
             }
         }
 

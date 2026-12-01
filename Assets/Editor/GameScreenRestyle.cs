@@ -483,6 +483,63 @@ public static class GameScreenRestyle
         Debug.Log("Bigger AI Names done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    // Step 5: draw + discard piles — no dark boxes, real card-size piles side by side around the center,
+    // small DRAW / DISCARD labels underneath. (Card back art comes from CosmeticsApplier.)
+    [MenuItem("Tools/Game Screen - 5 Piles")]
+    static void Piles()
+    {
+        DrawPileUI draw = Object.FindObjectOfType<DrawPileUI>(true);
+        DiscardPileUI discard = Object.FindObjectOfType<DiscardPileUI>(true);
+        if (draw == null || discard == null) { Debug.LogWarning("Piles: need DrawPileUI and DiscardPileUI — is the Game scene open?"); return; }
+
+        Undo.SetCurrentGroupName("Game Screen - 5 Piles");
+        int group = Undo.GetCurrentGroup();
+        Vector2 card = new Vector2(30, 42);   // art pixels
+
+        PileSide(draw.transform, -17, "DRAW", card);
+        PileSide(discard.transform, 17, "DISCARD", card);
+
+        // draw pile pieces
+        foreach (GameObject g in new[] { draw.topCard }) if (g != null) At(g, Vector2.zero, card);
+        if (draw.stackLayers != null)
+            for (int i = 0; i < draw.stackLayers.Length; i++)
+                if (draw.stackLayers[i] != null) At(draw.stackLayers[i], new Vector2(0, -(i + 1)), card);
+        // discard pile pieces
+        if (discard.stackLayers != null)
+            for (int i = 0; i < discard.stackLayers.Length; i++)
+                if (discard.stackLayers[i] != null) At(discard.stackLayers[i], new Vector2(0, -(i + 1)), card);
+        Undo.RecordObject(discard, "Top card size");
+        discard.topCardScale = card.y * PX / 220f;   // card prefab is 148 x 220 -> 42 art pixels tall
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Piles done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // pile = the object with DrawPileUI / DiscardPileUI; its parent is the old dark box.
+    static void PileSide(Transform pile, float x, string word, Vector2 card)
+    {
+        Transform box = pile.parent;
+        // old dark box: keep it (drag-and-drop still lands on it) but make it invisible and card-sized
+        var bImg = box.GetComponent<Image>();
+        if (bImg != null) { Undo.RecordObject(bImg, "Hide box"); bImg.color = new Color(0, 0, 0, 0); }
+        At(box.gameObject, new Vector2(x, 11.5f), new Vector2(card.x + 2, card.y + 12));
+        At(pile.gameObject, new Vector2(0, 5), card);    // card sits in the top of the box, label underneath
+        var pImg = pile.GetComponent<Image>();
+        if (pImg != null) { Undo.RecordObject(pImg, "Clear pile bg"); pImg.color = new Color(0, 0, 0, 0); }
+
+        Transform label = box.Find("PlayZoneLabel");
+        if (label != null)
+        {
+            At(label.gameObject, new Vector2(0, -21f), new Vector2(card.x + 10, 6));
+            var t = label.GetComponent<TMP_Text>();
+            if (t != null) { Undo.RecordObject(t, "Pile label"); t.text = word; Fixed(t, 26, TextAlignmentOptions.Center, new Color(0.75f, 0.77f, 0.83f)); }
+        }
+        Transform count = pile.Find("CountText");
+        if (count != null) { Undo.RecordObject(count.gameObject, "Hide count"); count.gameObject.SetActive(false); }
+        Debug.Log("Piles: " + word + " pile placed");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
