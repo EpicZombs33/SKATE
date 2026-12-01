@@ -44,11 +44,17 @@ public static class ShopCatalog
         new ShopItem("back_gold",    "Gold",     ShopCategory.CardBack, 1300, new Color(0.85f, 0.65f, 0.15f)),
 
         // ── Table / background themes ──
-        new ShopItem("table_wood",     "Wood Ramp", ShopCategory.TableTheme, 0,   new Color(0.29f, 0.20f, 0.14f)),   // default (first listed)
-        new ShopItem("table_midnight", "Midnight", ShopCategory.TableTheme, 0,    new Color(0.05f, 0.06f, 0.10f)),
-        new ShopItem("table_street",   "Street",   ShopCategory.TableTheme, 250,  new Color(0.14f, 0.14f, 0.15f)),
-        new ShopItem("table_sunset",   "Sunset",   ShopCategory.TableTheme, 650,  new Color(0.45f, 0.18f, 0.25f)),
-        new ShopItem("table_vapor",    "Vapor",    ShopCategory.TableTheme, 1050, new Color(0.25f, 0.10f, 0.35f)),
+        new ShopItem("table_wood",     "Wood Ramp",    ShopCategory.TableTheme, 0,    new Color(0.29f, 0.20f, 0.14f)),   // default (first listed)
+        new ShopItem("table_midnight", "Midnight",     ShopCategory.TableTheme, 0,    new Color(0.05f, 0.06f, 0.10f)),
+        new ShopItem("table_street",   "Street",       ShopCategory.TableTheme, 250,  new Color(0.14f, 0.14f, 0.15f)),
+        new ShopItem("table_concrete", "Skatepark",    ShopCategory.TableTheme, 300,  new Color(0.24f, 0.25f, 0.29f)),
+        new ShopItem("table_garage",   "Garage",       ShopCategory.TableTheme, 400,  new Color(0.29f, 0.31f, 0.34f)),
+        new ShopItem("table_brick",    "Brick Wall",   ShopCategory.TableTheme, 500,  new Color(0.35f, 0.18f, 0.16f)),
+        new ShopItem("table_stickers", "Sticker Bomb", ShopCategory.TableTheme, 600,  new Color(0.11f, 0.11f, 0.13f)),
+        new ShopItem("table_sunset",   "Sunset",       ShopCategory.TableTheme, 650,  new Color(0.45f, 0.18f, 0.25f)),
+        new ShopItem("table_pool",     "Empty Pool",   ShopCategory.TableTheme, 900,  new Color(0.16f, 0.50f, 0.58f)),
+        new ShopItem("table_vapor",    "Vapor",        ShopCategory.TableTheme, 1050, new Color(0.25f, 0.10f, 0.35f)),
+        new ShopItem("table_rooftop",  "Rooftop",      ShopCategory.TableTheme, 1200, new Color(0.10f, 0.08f, 0.18f)),
 
         // ── Card front color themes (first = current card background, #111827) ──
         new ShopItem("card_classic", "Classic", ShopCategory.CardTheme, 0,    new Color(0.067f, 0.094f, 0.153f)),
