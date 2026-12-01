@@ -304,6 +304,169 @@ public static class GameScreenRestyle
         Debug.Log("AI Names done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    // Step 4: the three AI seats — round avatar, cards fanned behind it, red card-count bubble,
+    // dark plates for the name and letters. Top seat centered; left and right seats mirror each other.
+    [MenuItem("Tools/Game Screen - 4 AI Seats")]
+    static void AISeats()
+    {
+        LetterTrackerUI tracker = Object.FindObjectOfType<LetterTrackerUI>(true);
+        AIHandUI hands = Object.FindObjectOfType<AIHandUI>(true);
+        if (tracker == null || hands == null) { Debug.LogWarning("AI Seats: need LetterTrackerUI and AIHandUI — is the Game scene open?"); return; }
+        Sprite tile = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Sprite disc = Import("seat_disc", Vector4.zero);
+        Sprite mask = Import("seat_face_mask", Vector4.zero);
+        Sprite bubble = Import("seat_bubble", Vector4.zero);
+        var avatars = new Sprite[AINames.Avatars.Length];
+        for (int i = 0; i < avatars.Length; i++) avatars[i] = ImportAt("Assets/Sprites/Avatars/avatar_" + AINames.Avatars[i] + ".png");
+        if (tile == null || disc == null || mask == null || bubble == null) return;
+
+        Undo.SetCurrentGroupName("Game Screen - 4 AI Seats");
+        int group = Undo.GetCurrentGroup();
+        Undo.RecordObject(tracker, "Seats");
+        Undo.RecordObject(hands, "Seats");
+        tracker.avatarSprites = avatars;
+        tracker.aiAvatarImages = new Image[3];
+        hands.countTexts = new TMP_Text[3];
+        hands.fanMode = true;
+        hands.fanCardSize = new Vector2(12 * PX, 17 * PX);
+
+        for (int i = 0; i < 3; i++)
+        {
+            int n = i + 1;
+            GameObject panel = Find("AI" + n + "Panel");
+            if (panel == null) { Debug.LogWarning("AI Seats: couldn't find AI" + n + "Panel"); continue; }
+            foreach (var lg in panel.GetComponents<HorizontalOrVerticalLayoutGroup>()) Undo.DestroyObjectImmediate(lg);
+            foreach (var f in panel.GetComponents<ContentSizeFitter>()) Undo.DestroyObjectImmediate(f);
+            var pImg = panel.GetComponent<Image>();
+            if (pImg != null) { Undo.RecordObject(pImg, "Clear panel"); pImg.color = new Color(0, 0, 0, 0); pImg.raycastTarget = false; }
+
+            var prt = (RectTransform)panel.transform;
+            Undo.RecordObject(prt, "Seat place");
+            bool top = n == 1, left = n == 2;
+            if (top) { prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 1); prt.sizeDelta = new Vector2(112 * PX, 24 * PX); prt.anchoredPosition = new Vector2(0, -1 * PX); }
+            else
+            {
+                Vector2 a = left ? new Vector2(0, 0.5f) : new Vector2(1, 0.5f);
+                prt.anchorMin = prt.anchorMax = prt.pivot = a;
+                prt.sizeDelta = new Vector2(42 * PX, 40 * PX);
+                prt.anchoredPosition = new Vector2((left ? 1 : -1) * PX, 13.5f * PX);
+            }
+            Vector2 ring = top ? Vector2.zero : new Vector2(0, 8);   // avatar center, art px from panel center
+
+            // cards fanned behind the avatar
+            GameObject area = Find("CardArea" + n);
+            if (area != null)
+            {
+                foreach (var lg in area.GetComponents<HorizontalOrVerticalLayoutGroup>()) Undo.DestroyObjectImmediate(lg);
+                foreach (var f in area.GetComponents<ContentSizeFitter>()) Undo.DestroyObjectImmediate(f);
+                var aImg = area.GetComponent<Image>();
+                if (aImg != null) { Undo.RecordObject(aImg, "Clear area"); aImg.color = new Color(0, 0, 0, 0); aImg.raycastTarget = false; }
+                if (area.transform.parent != panel.transform) Undo.SetTransformParent(area.transform, panel.transform, false, "Area into seat");
+                At(area, ring, new Vector2(22, 22));
+                Undo.SetSiblingIndex(area.transform, 0, "Cards behind");
+            }
+
+            // avatar: ring -> round mask -> face
+            GameObject ringGo = Child(panel.transform, "Ring", typeof(Image));
+            At(ringGo, ring, new Vector2(22, 22));
+            var ri = ringGo.GetComponent<Image>(); ri.sprite = disc; ri.color = new Color(0.23f, 0.24f, 0.32f); ri.raycastTarget = false;
+            GameObject maskGo = Child(ringGo.transform, "FaceMask", typeof(Image), typeof(Mask));
+            At(maskGo, Vector2.zero, new Vector2(18, 18));
+            var mi = maskGo.GetComponent<Image>(); mi.sprite = mask; mi.color = Color.white; mi.raycastTarget = false;
+            maskGo.GetComponent<Mask>().showMaskGraphic = false;
+            GameObject face = Child(maskGo.transform, "Face", typeof(Image));
+            At(face, Vector2.zero, new Vector2(18, 18));
+            var fi = face.GetComponent<Image>(); fi.sprite = avatars[0]; fi.color = Color.white; fi.raycastTarget = false;
+            tracker.aiAvatarImages[i] = fi;
+
+            // red card-count bubble
+            GameObject bub = Child(panel.transform, "CountBubble", typeof(Image));
+            At(bub, ring + new Vector2(9.5f, -8.5f), new Vector2(9, 9));
+            var bi = bub.GetComponent<Image>(); bi.sprite = bubble; bi.color = new Color(0.89f, 0.23f, 0.31f); bi.raycastTarget = false;
+            GameObject cnt = Child(bub.transform, "Count", typeof(TextMeshProUGUI));
+            var crt = (RectTransform)cnt.transform; crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
+            var ct = cnt.GetComponent<TMP_Text>(); ct.text = "5"; Fixed(ct, 26, TextAlignmentOptions.Center, Color.white); ct.fontStyle = FontStyles.Bold; ct.raycastTarget = false;
+            hands.countTexts[i] = ct;
+
+            // plates
+            GameObject label = Find("AI" + n + "Label");
+            GameObject letters = Find("AI" + n + "ScoreText");
+            if (label != null) { var lt = label.GetComponent<TMP_Text>(); if (lt != null) { Undo.RecordObject(lt, "Name"); Fixed(lt, 26, TextAlignmentOptions.Center, Color.white); ct.font = lt.font; } }
+            if (letters != null) { var st = letters.GetComponent<TMP_Text>(); if (st != null) { Undo.RecordObject(st, "Letters"); Fixed(st, 26, TextAlignmentOptions.Center, Color.white); st.richText = true; } }
+            if (top)
+            {
+                GameObject np = Plate(panel.transform, "NamePlate", tile, new Vector2(-36, 0), new Vector2(40, 11));
+                GameObject lp = Plate(panel.transform, "LettersPlate", tile, new Vector2(36, 0), new Vector2(40, 11));
+                if (label != null) { Undo.SetTransformParent(label.transform, np.transform, false, "Name into plate"); Fill(label, 0, 0); }
+                if (letters != null) { Undo.SetTransformParent(letters.transform, lp.transform, false, "Letters into plate"); Fill(letters, 0, 0); }
+            }
+            else
+            {
+                GameObject pl = Plate(panel.transform, "Plate", tile, new Vector2(0, -12.5f), new Vector2(40, 13));
+                if (label != null) { Undo.SetTransformParent(label.transform, pl.transform, false, "Name into plate"); Half(label, true); }
+                if (letters != null) { Undo.SetTransformParent(letters.transform, pl.transform, false, "Letters into plate"); Half(letters, false); }
+            }
+            Undo.SetSiblingIndex(bub.transform, panel.transform.childCount - 1, "Bubble on top");
+            Debug.Log("AI Seats: AI" + n + " seat done");
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("AI Seats done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    static GameObject Child(Transform parent, string name, params System.Type[] comps)
+    {
+        Transform t = parent.Find(name);
+        if (t != null) return t.gameObject;
+        var types = new System.Collections.Generic.List<System.Type> { typeof(RectTransform) };
+        types.AddRange(comps);
+        var g = new GameObject(name, types.ToArray());
+        Undo.RegisterCreatedObjectUndo(g, name);
+        g.transform.SetParent(parent, false);
+        return g;
+    }
+    // center-anchored at an offset from the parent's center (art pixels, y up)
+    static void At(GameObject g, Vector2 pos, Vector2 size)
+    {
+        var rt = (RectTransform)g.transform; Undo.RecordObject(rt, "Place");
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.localRotation = Quaternion.identity; rt.localScale = Vector3.one;
+        rt.sizeDelta = size * PX; rt.anchoredPosition = pos * PX;
+    }
+    static GameObject Plate(Transform parent, string name, Sprite tile, Vector2 pos, Vector2 size)
+    {
+        GameObject p = Child(parent, name, typeof(Image));
+        At(p, pos, size);
+        var img = p.GetComponent<Image>();
+        img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = MULT;
+        img.color = new Color(0.10f, 0.11f, 0.18f); img.raycastTarget = false;
+        return p;
+    }
+    static void Fill(GameObject g, float bottom, float top)
+    {
+        var rt = (RectTransform)g.transform; Undo.RecordObject(rt, "Fill");
+        rt.localRotation = Quaternion.identity; rt.localScale = Vector3.one;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(0, bottom * PX + 1 * PX); rt.offsetMax = new Vector2(0, -top * PX);   // +1px: above the plate's shadow edge
+    }
+    static void Half(GameObject g, bool upper)
+    {
+        var rt = (RectTransform)g.transform; Undo.RecordObject(rt, "Half");
+        rt.localRotation = Quaternion.identity; rt.localScale = Vector3.one;
+        rt.anchorMin = new Vector2(0, upper ? 0.5f : 0f); rt.anchorMax = new Vector2(1, upper ? 1f : 0.5f);
+        rt.offsetMin = new Vector2(0, upper ? 0 : 1 * PX); rt.offsetMax = new Vector2(0, upper ? -1 * PX : 0);
+    }
+    static Sprite ImportAt(string path)
+    {
+        var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (imp == null) { Debug.LogWarning("Game Screen: missing " + path); return null; }
+        imp.textureType = TextureImporterType.Sprite; imp.spriteImportMode = SpriteImportMode.Single;
+        imp.filterMode = FilterMode.Point; imp.textureCompression = TextureImporterCompression.Uncompressed; imp.mipmapEnabled = false;
+        imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

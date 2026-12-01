@@ -33,6 +33,11 @@ public class AIHandUI : MonoBehaviour
     [Tooltip("A simple face-down card UI prefab (Image only, no click handler)")]
     public GameObject faceDownCardPrefab;
 
+    [Header("Seat look (set up by Tools > Game Screen - 4 AI Seats)")]
+    public bool fanMode = false;                          // fan the cards out behind the avatar
+    public Vector2 fanCardSize = new Vector2(96, 136);    // 12 x 17 art pixels
+    public TMPro.TMP_Text[] countTexts = new TMPro.TMP_Text[3];   // red bubble numbers (AI 1, 2, 3)
+
     // Internal pools — we reuse these to avoid constant Destroy/Instantiate churn
     private List<GameObject> ai1Pool = new List<GameObject>();
     private List<GameObject> ai2Pool = new List<GameObject>();
@@ -57,6 +62,11 @@ public class AIHandUI : MonoBehaviour
             RefreshPanel(players[2].hand.hand.Count, ai2CardArea, ai2Pool);
         if (players.Count > 3)
             RefreshPanel(players[3].hand.hand.Count, ai3CardArea, ai3Pool);
+
+        if (countTexts != null)
+            for (int i = 0; i < countTexts.Length; i++)
+                if (countTexts[i] != null && players.Count > i + 1)
+                    countTexts[i].text = players[i + 1].hand.hand.Count.ToString();
     }
 
     void RefreshPanel(int cardCount, Transform area, List<GameObject> pool)
@@ -67,10 +77,34 @@ public class AIHandUI : MonoBehaviour
             if (obj != null) Destroy(obj);
         pool.Clear();
 
+        Sprite back = fanMode ? CardBackArt() : null;
         for (int i = 0; i < cardCount; i++)
         {
             GameObject card = Instantiate(faceDownCardPrefab, area);
             pool.Add(card);
+            if (fanMode) FanCard(card, i, cardCount, back);
         }
+    }
+
+    // Places one face-down card in a small fan behind the avatar (like holding cards).
+    void FanCard(GameObject card, int i, int count, Sprite back)
+    {
+        var rt = (RectTransform)card.transform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = fanCardSize;
+        float j = i - (count - 1) / 2f;
+        rt.anchoredPosition = new Vector2(j * 32f, 16f - Mathf.Abs(j) * 8f);   // 4 px apart, edges dip 1 px
+        rt.localRotation = Quaternion.Euler(0, 0, -j * 18f);
+        var img = card.GetComponent<UnityEngine.UI.Image>();
+        if (img != null && back != null) { img.sprite = back; img.color = Color.white; img.preserveAspect = true; }
+        var le = card.GetComponent<UnityEngine.UI.LayoutElement>();
+        if (le != null) le.ignoreLayout = true;
+    }
+
+    // The player's equipped card back art (Resources/ShopPreviews/<card back id>).
+    Sprite CardBackArt()
+    {
+        ShopItem item = ShopInventory.GetEquipped(ShopCategory.CardBack);
+        return item != null ? Resources.Load<Sprite>("ShopPreviews/" + item.id) : null;
     }
 }

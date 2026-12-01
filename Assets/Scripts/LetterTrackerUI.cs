@@ -32,6 +32,10 @@ public class LetterTrackerUI : MonoBehaviour
     [Header("AI name labels (AI 1, AI 2, AI 3) — show each AI's nickname")]
     public TMP_Text[] aiNameTexts = new TMP_Text[3];
 
+    [Header("AI avatar pictures (AI 1, AI 2, AI 3) + the 6 avatar sprites in AINames.Avatars order")]
+    public UnityEngine.UI.Image[] aiAvatarImages = new UnityEngine.UI.Image[3];
+    public Sprite[] avatarSprites;
+
     void Awake()
     {
         Instance = this;
@@ -51,6 +55,14 @@ public class LetterTrackerUI : MonoBehaviour
             for (int i = 0; i < aiNameTexts.Length; i++)
                 if (aiNameTexts[i] != null && players.Count > i + 1)
                     aiNameTexts[i].text = players[i + 1].playerName;
+
+        if (aiAvatarImages != null && avatarSprites != null)
+            for (int i = 0; i < aiAvatarImages.Length; i++)
+            {
+                if (aiAvatarImages[i] == null || players.Count <= i + 1) continue;
+                int a = players[i + 1].avatarIndex;
+                if (a >= 0 && a < avatarSprites.Length && avatarSprites[a] != null) aiAvatarImages[i].sprite = avatarSprites[a];
+            }
 
         if (players.Count > 0 && playerLettersText != null)
             playerLettersText.text = "YOU: " + GetLetterDisplay(players[0]);
