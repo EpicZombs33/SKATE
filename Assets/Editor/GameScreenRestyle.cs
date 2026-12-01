@@ -540,6 +540,30 @@ public static class GameScreenRestyle
         Debug.Log("Piles: " + word + " pile placed");
     }
 
+    // Step 5b: the empty discard spot — the old dark square becomes a faint card-shaped slot.
+    [MenuItem("Tools/Game Screen - 5b Empty Discard Slot")]
+    static void EmptyDiscardSlot()
+    {
+        DiscardPileUI discard = Object.FindObjectOfType<DiscardPileUI>(true);
+        Transform slot = discard != null ? discard.transform.Find("TopCard") : null;
+        if (slot == null) { Debug.LogWarning("Empty Discard Slot: couldn't find the discard pile's TopCard"); return; }
+        Sprite tile = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Undo.SetCurrentGroupName("Game Screen - 5b Empty Discard Slot");
+        int group = Undo.GetCurrentGroup();
+        At(slot.gameObject, Vector2.zero, new Vector2(30, 42));
+        Undo.SetSiblingIndex(slot, 0, "Slot at the back");
+        var img = slot.GetComponent<Image>();
+        if (img != null)
+        {
+            Undo.RecordObject(img, "Slot look");
+            img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = MULT;
+            img.color = new Color(0, 0, 0, 0.28f); img.raycastTarget = false;
+        }
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Empty Discard Slot done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
