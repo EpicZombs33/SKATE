@@ -309,6 +309,20 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // The AI closest to winning: fewest letters, random pick between ties.
+    Player FewestLetters(List<Player> list)
+    {
+        int best = int.MaxValue;
+        var tied = new List<Player>();
+        foreach (Player p in list)
+        {
+            int n = p.lettersObtained.Count;
+            if (n < best) { best = n; tied.Clear(); }
+            if (n == best) tied.Add(p);
+        }
+        return tied[Random.Range(0, tied.Count)];
+    }
+
     // 1 = winner (last standing). First player eliminated = last place.
     int GetPlace(Player p)
     {
@@ -354,10 +368,15 @@ public class GameManager : MonoBehaviour
         RecordEliminations();
 
         List<Player> active = GetActivePlayers();
-        if (active.Count == 1)
+        // Once you're knocked out, skip straight to the results: the AI with the fewest
+        // letters wins (random pick if tied). Your place is already decided by when you went out.
+        bool humanOut = players[0].isEliminated && active.Count > 1;
+        if (active.Count == 1 || humanOut)
         {
             gameOver = true;
-            string winner = active[0].playerName;
+            Player winnerP = active.Count == 1 ? active[0] : FewestLetters(active);
+            active = new List<Player> { winnerP };
+            string winner = winnerP.playerName;
             Debug.Log(winner + " wins!");
 
             // Placement payout for the human (players[0])
