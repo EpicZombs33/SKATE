@@ -777,6 +777,136 @@ public static class GameScreenRestyle
         Debug.Log("Power-Ups Menu done. Press Ctrl+S to save, or Ctrl+Z to undo.");
     }
 
+    // Step 8: game over screen (framed, medal or winner avatar, big title, coin reward pill,
+    // PLAY AGAIN + MAIN MENU skateboards) and the achievement pop-up (dark tile, inside the safe area).
+    [MenuItem("Tools/Game Screen - 8 Game Over + Pop-ups")]
+    static void GameOverAndPopups()
+    {
+        MenuManager mm = Object.FindObjectOfType<MenuManager>(true);
+        if (mm == null || mm.gameOverPanel == null) { Debug.LogWarning("Game Over: no MenuManager with a gameOverPanel — is the Game scene open?"); return; }
+        Sprite tile  = Import("ui_tile_white", new Vector4(4, 4, 4, 4));
+        Sprite frame = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Panels/panel_frame_a.png");
+        Sprite deck  = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_white.png");
+        Sprite wheels= AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buttons/btn_deck_wheels.png");
+        Sprite medal = Import("icon_medal_gold", Vector4.zero);
+        Sprite coin  = Import("icon_skatecoin", Vector4.zero);
+        if (frame == null || deck == null || wheels == null || medal == null || coin == null) { Debug.LogWarning("Game Over: missing sprites"); return; }
+
+        Undo.SetCurrentGroupName("Game Screen - 8 Game Over + Pop-ups");
+        int group = Undo.GetCurrentGroup();
+
+        // ── game over ───────────────────────────────────────────
+        Transform panel = mm.gameOverPanel.transform;
+        Transform safe = FramedSafe(panel, frame);
+
+        // move everything (incl. the buttons out of their row) straight into Safe
+        Transform row = safe.Find("ButtonRow");
+        if (row != null)
+        {
+            var kids = new System.Collections.Generic.List<Transform>();
+            foreach (Transform c in row) kids.Add(c);
+            foreach (var c in kids) Undo.SetTransformParent(c, safe, false, "Button out of row");
+            Undo.RecordObject(row.gameObject, "Hide row"); row.gameObject.SetActive(false);
+        }
+
+        GameObject pic = Child(safe, "WinnerPicture", typeof(Image));
+        At(pic, new Vector2(0, 34.5f), new Vector2(26, 26));
+        var pi = pic.GetComponent<Image>(); pi.sprite = medal; pi.preserveAspect = true; pi.raycastTarget = false; pi.color = Color.white;
+
+        TMP_Text title = mm.resultText;
+        if (title != null)
+        {
+            Mid(title.gameObject, 0, 9.5f, 200, 16);
+            Undo.RecordObject(title, "Title"); Fixed(title, 64, TextAlignmentOptions.Center, new Color(0.95f, 0.76f, 0.2f));
+        }
+
+        GameObject pill = Child(safe, "RewardPill", typeof(Image));
+        At(pill, new Vector2(0, -9), new Vector2(90, 13));
+        var pli = pill.GetComponent<Image>(); pli.sprite = tile; pli.type = Image.Type.Sliced; pli.pixelsPerUnitMultiplier = MULT; pli.color = new Color(0.13f, 0.14f, 0.19f); pli.raycastTarget = false;
+        GameObject coinGo = Child(pill.transform, "Coin", typeof(Image));
+        At(coinGo, new Vector2(-37, 0.5f), new Vector2(11, 11));
+        var ci = coinGo.GetComponent<Image>(); ci.sprite = coin; ci.preserveAspect = true; ci.raycastTarget = false;
+        Transform sub = safe.Find("SubtitleText");
+        TMP_Text reward = sub != null ? sub.GetComponent<TMP_Text>() : null;
+        if (reward != null)
+        {
+            Undo.SetTransformParent(sub, pill.transform, false, "Reward into pill");
+            var rrt = (RectTransform)sub; Undo.RecordObject(rrt, "Reward area");
+            rrt.localRotation = Quaternion.identity; rrt.localScale = Vector3.one;
+            rrt.anchorMin = Vector2.zero; rrt.anchorMax = Vector2.one;
+            rrt.offsetMin = new Vector2(16 * PX, 1 * PX); rrt.offsetMax = new Vector2(-2 * PX, 0);
+            Undo.RecordObject(reward, "Reward text"); reward.text = "1st place   +150";
+            Fixed(reward, 32, TextAlignmentOptions.Center, new Color(0.95f, 0.76f, 0.2f));
+        }
+
+        GameObject again = Find("PlayAgainButton"), menu = Find("MainMenuButton");
+        if (again != null) DeckButton(again, deck, wheels, new Color(0.18f, 0.62f, 0.28f), -29, -38, "PLAY AGAIN");
+        if (menu != null)  DeckButton(menu,  deck, wheels, new Color(0.35f, 0.37f, 0.47f), 29, -38, "MAIN MENU");
+
+        Undo.RecordObject(mm, "Game over look");
+        mm.rewardText = reward;
+        mm.winnerImage = pi;
+        mm.winSprite = medal;
+        var avatars = new Sprite[AINames.Avatars.Length];
+        for (int i = 0; i < avatars.Length; i++) avatars[i] = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Avatars/avatar_" + AINames.Avatars[i] + ".png");
+        mm.avatarSprites = avatars;
+        Debug.Log("Game Over: restyled");
+
+        // ── achievement pop-up ──────────────────────────────────
+        AchievementNotificationUI pop = Object.FindObjectOfType<AchievementNotificationUI>(true);
+        if (pop != null)
+        {
+            Transform sa = SafeArea();
+            if (sa != null && pop.transform.parent != sa) Undo.SetTransformParent(pop.transform, sa, false, "Pop-up into safe area");
+            var img = pop.GetComponent<Image>();
+            if (img != null) { Undo.RecordObject(img, "Pop-up look"); img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = MULT; img.color = new Color(0.10f, 0.11f, 0.18f, 0.97f); }
+            var vlg = pop.GetComponent<VerticalLayoutGroup>();
+            if (vlg != null) { Undo.RecordObject(vlg, "Pop-up padding"); vlg.padding = new RectOffset(24, 24, 20, 24); vlg.spacing = 4; vlg.childAlignment = TextAnchor.UpperCenter; }
+            var prt = (RectTransform)pop.transform; Undo.RecordObject(prt, "Pop-up place");
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 1);
+            prt.anchoredPosition = new Vector2(0, -28 * PX);   // just under the top player's seat
+            prt.sizeDelta = new Vector2(80 * PX, prt.sizeDelta.y);
+            if (pop.titleText != null) { Undo.RecordObject(pop.titleText, "Pop title"); Fixed(pop.titleText, 26, TextAlignmentOptions.Center, new Color(0.75f, 0.77f, 0.83f)); }
+            if (pop.nameText  != null) { Undo.RecordObject(pop.nameText,  "Pop name");  Fixed(pop.nameText, 34, TextAlignmentOptions.Center, new Color(0.95f, 0.76f, 0.2f)); }
+            if (pop.descText  != null) { Undo.RecordObject(pop.descText,  "Pop desc");  Fixed(pop.descText, 26, TextAlignmentOptions.Center, Color.white); pop.descText.textWrappingMode = TextWrappingModes.Normal; }
+            Undo.SetSiblingIndex(pop.transform, pop.transform.parent.childCount - 1, "Pop-up on top");
+            Debug.Log("Pop-up: restyled");
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Game Over + Pop-ups done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // Full-screen dim on the panel; orange frame + all contents in a "Safe" child (SafeArea).
+    static Transform FramedSafe(Transform panel, Sprite frame)
+    {
+        var pImg = panel.GetComponent<Image>();
+        if (pImg == null) pImg = Undo.AddComponent<Image>(panel.gameObject);
+        Undo.RecordObject(pImg, "Dim");
+        pImg.sprite = null; pImg.color = new Color(0.04f, 0.045f, 0.06f, 0.88f); pImg.raycastTarget = true;
+        var prt = (RectTransform)panel; Undo.RecordObject(prt, "Full screen");
+        prt.anchorMin = Vector2.zero; prt.anchorMax = Vector2.one; prt.offsetMin = Vector2.zero; prt.offsetMax = Vector2.zero;
+        Transform safe = panel.Find("Safe");
+        if (safe == null)
+        {
+            var g = new GameObject("Safe", typeof(RectTransform), typeof(Image));
+            Undo.RegisterCreatedObjectUndo(g, "Safe");
+            g.transform.SetParent(panel, false);
+            safe = g.transform;
+            Undo.AddComponent<SafeArea>(g);
+            var kids = new System.Collections.Generic.List<Transform>();
+            foreach (Transform c in panel) if (c != safe) kids.Add(c);
+            foreach (var c in kids) Undo.SetTransformParent(c, safe, false, "Into Safe");
+        }
+        var srt = (RectTransform)safe;
+        srt.anchorMin = Vector2.zero; srt.anchorMax = Vector2.one; srt.offsetMin = Vector2.zero; srt.offsetMax = Vector2.zero;
+        var sImg = safe.GetComponent<Image>();
+        Undo.RecordObject(sImg, "Frame");
+        sImg.sprite = frame; sImg.type = Image.Type.Sliced; sImg.pixelsPerUnitMultiplier = MULT; sImg.color = Color.white;
+        return safe;
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

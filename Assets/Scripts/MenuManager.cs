@@ -39,6 +39,12 @@ public class MenuManager : MonoBehaviour
     public GameObject gameOverPanel;
     public TMP_Text resultText;
 
+    [Header("Game over look (set by Tools > Game Screen - 8 Game Over + Pop-ups)")]
+    public TMP_Text rewardText;                    // "1st place   +150" in the coin pill
+    public UnityEngine.UI.Image winnerImage;       // gold medal if you win, else the winner's avatar
+    public Sprite winSprite;
+    public Sprite[] avatarSprites;                 // same order as AINames.Avatars
+
     [Header("Scene Names")]
     public string menuSceneName = "MainMenu";
     public string gameSceneName  = "Game";
@@ -124,9 +130,31 @@ public class MenuManager : MonoBehaviour
 
     public void ShowGameOver(bool humanWon, string winnerName, int place, int coinsEarned)
     {
-        if (resultText != null)
+        string head = humanWon ? "YOU WIN!" : winnerName.ToUpper() + " WINS!";
+        if (rewardText != null)
         {
-            string head = humanWon ? "YOU WIN!" : winnerName + " WINS!";
+            // new look: title on its own, reward in the coin pill, medal / winner picture on top
+            if (resultText != null)
+            {
+                resultText.text = head;
+                resultText.color = humanWon ? new Color(0.95f, 0.76f, 0.2f) : Color.white;
+            }
+            rewardText.text = coinsEarned > 0
+                ? Ordinal(place) + " place   +" + coinsEarned
+                : (place > 0 ? Ordinal(place) + " place   no reward" : "");
+            if (winnerImage != null)
+            {
+                Sprite pic = humanWon ? winSprite : null;
+                if (!humanWon && avatarSprites != null && GameManager.Instance != null)
+                    foreach (Player p in GameManager.Instance.players)
+                        if (p.playerName == winnerName && p.avatarIndex >= 0 && p.avatarIndex < avatarSprites.Length)
+                            pic = avatarSprites[p.avatarIndex];
+                winnerImage.sprite = pic;
+                winnerImage.enabled = pic != null;
+            }
+        }
+        else if (resultText != null)
+        {
             string reward = coinsEarned > 0
                 ? Ordinal(place) + " place   +" + coinsEarned + " " + Economy.TokenName
                 : (place > 0 ? Ordinal(place) + " place   no reward" : "");
@@ -138,6 +166,16 @@ public class MenuManager : MonoBehaviour
             gameOverPanel.SetActive(true);
             gameOverPanel.transform.SetAsLastSibling();   // cover the power-up bar / HUD
         }
+    }
+
+    // Testing helpers: in Play mode, click the ⋮ menu on the MenuManager component in the Inspector.
+    [ContextMenu("Test Game Over - You Win")]
+    void TestWin() { ShowGameOver(true, "You", 1, 150); }
+    [ContextMenu("Test Game Over - AI Wins")]
+    void TestLose()
+    {
+        string n = (GameManager.Instance != null && GameManager.Instance.players.Count > 1) ? GameManager.Instance.players[1].playerName : "Rail Rat";
+        ShowGameOver(false, n, 3, 40);
     }
 
     static string Ordinal(int n)
