@@ -45,9 +45,15 @@ public class GameManager : MonoBehaviour
     void SetupGame()
     {
         players.Add(new Player("You"));
-        players.Add(new Player("AI 1", true));
-        players.Add(new Player("AI 2", true));
-        players.Add(new Player("AI 3", true));
+        // 3 AIs with random skater nicknames and avatars (all different)
+        var names   = AINames.PickDifferent(AINames.Nicknames.Length, 3);
+        var avatars = AINames.PickDifferent(AINames.Avatars.Length, 3);
+        for (int i = 0; i < 3; i++)
+        {
+            var ai = new Player(AINames.Nicknames[names[i]], true);
+            ai.avatarIndex = avatars[i];
+            players.Add(ai);
+        }
 
         // AI behavior scales with the difficulty chosen on the main menu.
         // Within each difficulty the 3 AIs still differ slightly so matches feel varied.

@@ -29,6 +29,9 @@ public class LetterTrackerUI : MonoBehaviour
     [Tooltip("AI 3 right panel")]
     public TextMeshProUGUI ai3LettersText;
 
+    [Header("AI name labels (AI 1, AI 2, AI 3) — show each AI's nickname")]
+    public TMP_Text[] aiNameTexts = new TMP_Text[3];
+
     void Awake()
     {
         Instance = this;
@@ -43,6 +46,11 @@ public class LetterTrackerUI : MonoBehaviour
         if (GameManager.Instance == null) return;
 
         var players = GameManager.Instance.players;
+
+        if (aiNameTexts != null)
+            for (int i = 0; i < aiNameTexts.Length; i++)
+                if (aiNameTexts[i] != null && players.Count > i + 1)
+                    aiNameTexts[i].text = players[i + 1].playerName;
 
         if (players.Count > 0 && playerLettersText != null)
             playerLettersText.text = "YOU: " + GetLetterDisplay(players[0]);

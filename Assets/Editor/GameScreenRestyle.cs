@@ -285,6 +285,25 @@ public static class GameScreenRestyle
         rt.sizeDelta = new Vector2(w * PX, h * PX); rt.anchoredPosition = new Vector2(x * PX, -y * PX);
     }
 
+    // Step 3: hook the AI name labels up so they show each AI's random nickname.
+    [MenuItem("Tools/Game Screen - 3 AI Names")]
+    static void AINameLabels()
+    {
+        LetterTrackerUI tracker = Object.FindObjectOfType<LetterTrackerUI>(true);
+        if (tracker == null) { Debug.LogWarning("AI Names: no LetterTrackerUI found — is the Game scene open?"); return; }
+        Undo.RecordObject(tracker, "AI name labels");
+        tracker.aiNameTexts = new TMP_Text[3];
+        for (int i = 0; i < 3; i++)
+        {
+            GameObject label = Find("AI" + (i + 1) + "Label");
+            if (label == null) { Debug.LogWarning("AI Names: couldn't find AI" + (i + 1) + "Label"); continue; }
+            tracker.aiNameTexts[i] = label.GetComponent<TMP_Text>();
+            Debug.Log("AI Names: AI" + (i + 1) + "Label hooked up");
+        }
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("AI Names done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

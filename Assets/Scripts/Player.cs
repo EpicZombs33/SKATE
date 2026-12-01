@@ -12,6 +12,7 @@ public class Player
     public List<string> lettersObtained = new List<string>();  // letters earned (S,K,A,T,E)
     public bool isEliminated = false;                          // true once all 5 letters spelled
     public bool isAI = false;                                  // human = players[0]; rest are AI
+    public int avatarIndex = -1;                               // index into AINames.Avatars (-1 = none yet)
 
     // AI personality: 0 = cautious/defensive, 1 = aggressive.
     // Drives how often this AI blocks, when it recovers, and when it uses a Safe Card.
