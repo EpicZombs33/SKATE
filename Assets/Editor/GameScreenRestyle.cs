@@ -698,6 +698,27 @@ public static class GameScreenRestyle
         }
     }
 
+    // Step 6b: hand a bit smaller and higher, gentler fan, so every card stays inside the safe area.
+    [MenuItem("Tools/Game Screen - 6b Hand Fit")]
+    static void HandFit()
+    {
+        GameObject hand = Find("HandPanel");
+        var fan = hand != null ? hand.GetComponent<HandFanLayout>() : null;
+        if (fan == null) { Debug.LogWarning("Hand Fit: run Game Screen - 6 Bottom Area first"); return; }
+        Undo.SetCurrentGroupName("Game Screen - 6b Hand Fit");
+        int group = Undo.GetCurrentGroup();
+        var rt = (RectTransform)hand.transform; Undo.RecordObject(rt, "Hand fit");
+        rt.localScale = Vector3.one * 1.15f;
+        rt.anchoredPosition = new Vector2(0, 40);
+        Undo.RecordObject(fan, "Gentler fan");
+        fan.step = 118f; fan.anglePerCard = 2f; fan.arcDrop = 3f; fan.liftOnTouch = 22f;
+        GameObject status = Find("StatusText");
+        if (status != null) { var srt = (RectTransform)status.transform; Undo.RecordObject(srt, "Status up"); srt.anchoredPosition = new Vector2(0, 47 * PX); }
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Hand Fit done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
