@@ -24,6 +24,10 @@ public class LootBoxUI : MonoBehaviour
     [Header("Buttons")]
     public Button openButton;
 
+    [Header("Pixel Style (optional — set by Tools > Restyle Loot Box)")]
+    public Image chestImage;     // the closed chest, shown before opening
+    bool Pixel => chestImage != null;
+
     void Awake()
     {
         Instance = this;
@@ -57,6 +61,8 @@ public class LootBoxUI : MonoBehaviour
 
     void ShowBackdrop()
     {
+        Image frameImg = panel.GetComponent<Image>();
+        if (frameImg != null && frameImg.sprite != null) return;   // the framed panel already covers the screen
         Canvas canvas = panel.GetComponentInParent<Canvas>();
         if (canvas == null) return;
         RectTransform canvasRT = canvas.rootCanvas.GetComponent<RectTransform>();
@@ -86,9 +92,15 @@ public class LootBoxUI : MonoBehaviour
     void Refresh()
     {
         UpdateCostLabel();
-        if (balanceLabel!= null) balanceLabel.text = "Your balance: " + Economy.Coins + " " + Economy.TokenName;
+        if (balanceLabel!= null) balanceLabel.text = Pixel ? Economy.Coins.ToString() : "Your balance: " + Economy.Coins + " " + Economy.TokenName;
         if (resultLabel != null) resultLabel.text  = "Press OPEN to try your luck!";
         if (colorSwatch != null) colorSwatch.gameObject.SetActive(false);
+        if (Pixel)
+        {
+            chestImage.gameObject.SetActive(true);
+            if (resultLabel != null) resultLabel.gameObject.SetActive(false);
+            if (costLabel != null) costLabel.gameObject.SetActive(true);
+        }
         RefreshButton();
     }
 
@@ -100,7 +112,18 @@ public class LootBoxUI : MonoBehaviour
         string odds = left > 0
             ? "1 of " + left + " items you don't own · " + (100f / left).ToString("0.#") + "% chance each"
             : "You own every item. Opening gives 100 tokens.";
-        costLabel.text = "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName + "\n" + odds;
+        costLabel.text = Pixel
+            ? "Win a random item you don't own!\n<size=80%><color=#BEC3D2>" + odds + "</color></size>"
+            : "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName + "\n" + odds;
+    }
+
+    // The odds line on its own (shown under the prize too).
+    string OddsText()
+    {
+        int left = LootBoxManager.RemainingCount();
+        return left > 0
+            ? "1 of " + left + " items you don't own · " + (100f / left).ToString("0.#") + "% chance each"
+            : "You own every item. Opening gives 100 tokens.";
     }
 
     void RefreshButton()
@@ -115,7 +138,7 @@ public class LootBoxUI : MonoBehaviour
         UpdateCostLabel();   // odds change after every box
 
         if (balanceLabel != null)
-            balanceLabel.text = "Your balance: " + Economy.Coins + " " + Economy.TokenName;
+            balanceLabel.text = Pixel ? Economy.Coins.ToString() : "Your balance: " + Economy.Coins + " " + Economy.TokenName;
 
         if (result.consolation)
         {
@@ -139,9 +162,27 @@ public class LootBoxUI : MonoBehaviour
                                    "\n<size=70%>(" + ShopCatalog.CategoryName(prize.category) + ")</size>";
             if (colorSwatch != null)
             {
-                colorSwatch.color = prize.previewColor;
+                Sprite art = Pixel ? Resources.Load<Sprite>("ShopPreviews/" + prize.id) : null;
+                colorSwatch.sprite = art;
+                colorSwatch.preserveAspect = art != null;
+                colorSwatch.color = art != null ? Color.white : prize.previewColor;
                 colorSwatch.gameObject.SetActive(true);
             }
+            if (Pixel)
+            {
+                chestImage.gameObject.SetActive(false);
+                if (resultLabel != null)
+                    resultLabel.text = "YOU GOT: <color=#F2C232>" + prize.displayName + "</color> (" + ShopCatalog.CategoryName(prize.category) + ")" +
+                                       "\n<size=80%><color=#BEC3D2>" + OddsText() + "</color></size>";
+            }
+        }
+
+        if (Pixel && resultLabel != null)
+        {
+            if (result.consolation)
+                resultLabel.text += "\n<size=80%><color=#BEC3D2>" + OddsText() + "</color></size>";
+            resultLabel.gameObject.SetActive(true);
+            if (costLabel != null) costLabel.gameObject.SetActive(false);
         }
 
         RefreshButton();
