@@ -37,7 +37,12 @@ public class CardHoverEffect : MonoBehaviour,
     public void OnPointerEnter(PointerEventData e) { hovering = true;  target = hoverScale; }
     public void OnPointerExit (PointerEventData e) { hovering = false; target = 1f; }
     public void OnPointerDown (PointerEventData e) { target = pressScale; }
-    public void OnPointerUp   (PointerEventData e) { target = hovering ? hoverScale : 1f; }
+    public void OnPointerUp   (PointerEventData e)
+    {
+        // a finger lifting off the screen means the card is no longer touched (touch ids are 0+, mouse is negative)
+        if (e.pointerId >= 0) hovering = false;
+        target = hovering ? hoverScale : 1f;
+    }
 
     void Update()
     {

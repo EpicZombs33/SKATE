@@ -1,7 +1,8 @@
 """
 Deck skin generator for SKATE.
 Paints each deck's shop design onto the board in the 8 pixel trick animations, so the board
-in the trick animation matches the deck you bought.
+in the trick animation matches the deck you bought. The design follows the board's tilt in
+every frame (it finds the board's angle), and is shrunk smoothly to the board's size.
 
 Run from the SKATE project folder:  python Tools/deckskins/make_deck_skins.py
 Output: Assets/Resources/SkaterAnimations/<deck>/<trick>/<sheet>.png (+ .meta with the same slicing)
@@ -20,27 +21,39 @@ DECKS = ["blaze", "bloom", "camo", "candy", "cherry", "circuit", "classic", "fro
 BODY = (33, 40, 66); LIGHT = (72, 85, 127); ACCENT = (232, 123, 60); NAVY = (26, 28, 46)
 CELL = 64
 
-def close(a, b): return all(abs(a[i] - b[i]) <= 3 for i in range(3))
-
+import math
+def close(a,b): return all(abs(a[i]-b[i])<=3 for i in range(3))
+def inner_art(path):
+    d=Image.open(path).convert('RGBA'); x0,y0,x1,y1=d.getbbox()
+    a=d.crop((x0+2,y0+2,x1-2,y1-2))
+    # fill transparent/outline pixels with their row's nearest design color so shrinking stays clean
+    p=a.load()
+    for y in range(a.height):
+        row=[p[x,y] for x in range(a.width)]
+        good=[i for i,c in enumerate(row) if c[3] and not close(c[:3],NAVY)]
+        for x in range(a.width):
+            if not(row[x][3]) or close(row[x][:3],NAVY):
+                if good: p[x,y]=row[min(good,key=lambda i:abs(i-x))]
+    return a
 def skin(src, deck_png, dst):
-    im = Image.open(src).convert("RGBA"); p = im.load()
-    d = Image.open(deck_png).convert("RGBA"); dp = d.load()
-    dx0, dy0, dx1, dy1 = d.getbbox()
+    im=Image.open(src).convert('RGBA'); p=im.load(); art=inner_art(deck_png)
     for c0 in range(0, im.width, CELL):
-        pts = [(x, y) for y in range(im.height) for x in range(c0, min(c0 + CELL, im.width))
-               if p[x, y][3] and (close(p[x, y][:3], BODY) or close(p[x, y][:3], LIGHT) or close(p[x, y][:3], ACCENT))]
-        if not pts: continue
-        xs = [a for a, b in pts]; ys = [b for a, b in pts]
-        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-        for (x, y) in pts:
-            u = (x - x0) / max(1, x1 - x0); v = (y - y0) / max(1, y1 - y0)
-            sx = int(dx0 + 2 + u * (dx1 - dx0 - 5)); sy = int(dy0 + 3 + v * (dy1 - dy0 - 7))
-            col = dp[sx, sy]
-            if col[3] == 0 or close(col[:3], NAVY):
-                for k in (1, -1, 2, -2):
-                    c2 = dp[min(max(sx + k, 0), d.width - 1), sy]
-                    if c2[3] and not close(c2[:3], NAVY): col = c2; break
-            p[x, y] = col[:3] + (p[x, y][3],)
+        pts=[(x,y) for y in range(im.height) for x in range(c0,min(c0+CELL,im.width))
+             if p[x,y][3] and (close(p[x,y][:3],BODY) or close(p[x,y][:3],LIGHT) or close(p[x,y][:3],ACCENT))]
+        if len(pts)<3: continue
+        mx=sum(a for a,b in pts)/len(pts); my=sum(b for a,b in pts)/len(pts)
+        cxx=sum((a-mx)**2 for a,b in pts); cyy=sum((b-my)**2 for a,b in pts); cxy=sum((a-mx)*(b-my) for a,b in pts)
+        ang=0.5*math.atan2(2*cxy,cxx-cyy); ax=(math.cos(ang),math.sin(ang))
+        if ax[0]<0: ax=(-ax[0],-ax[1])
+        pe=(-ax[1],ax[0])
+        if pe[1]<0: pe=(-pe[0],-pe[1])
+        uv=[((a-mx)*ax[0]+(b-my)*ax[1],(a-mx)*pe[0]+(b-my)*pe[1]) for a,b in pts]
+        umin=min(u for u,v in uv); umax=max(u for u,v in uv); vmin=min(v for u,v in uv); vmax=max(v for u,v in uv)
+        W=max(2,int(round(umax-umin))+1); H=max(1,int(round(vmax-vmin))+1)
+        tex=art.resize((W,H),Image.BOX).load()
+        for (x,y),(u,v) in zip(pts,uv):
+            c=tex[min(W-1,int(round(u-umin))),min(H-1,int(round(v-vmin)))]
+            p[x,y]=c[:3]+(p[x,y][3],)
     im.save(dst)
 
 made = 0
