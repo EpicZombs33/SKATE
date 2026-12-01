@@ -44,6 +44,7 @@ public static class ShopCatalog
         new ShopItem("back_gold",    "Gold",     ShopCategory.CardBack, 1300, new Color(0.85f, 0.65f, 0.15f)),
 
         // ── Table / background themes ──
+        new ShopItem("table_wood",     "Wood Ramp", ShopCategory.TableTheme, 0,   new Color(0.29f, 0.20f, 0.14f)),   // default (first listed)
         new ShopItem("table_midnight", "Midnight", ShopCategory.TableTheme, 0,    new Color(0.05f, 0.06f, 0.10f)),
         new ShopItem("table_street",   "Street",   ShopCategory.TableTheme, 250,  new Color(0.14f, 0.14f, 0.15f)),
         new ShopItem("table_sunset",   "Sunset",   ShopCategory.TableTheme, 650,  new Color(0.45f, 0.18f, 0.25f)),

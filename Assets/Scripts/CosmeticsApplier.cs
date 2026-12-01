@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Applies the player's equipped shop cosmetics to the Game scene on load:
-///   • Table theme  → the "Background" image color
+///   • Table theme  → the "Background" image (art from Resources/Tables, or a plain color)
 ///   • Card back    → a solid back over the draw pile's top card (also fixes the
 ///                    draw-pile-showing-face-up bug) + the discard pile's face-down
 ///                    stack layers
@@ -32,10 +32,28 @@ public class CosmeticsApplier : MonoBehaviour
         if (theme == null) return;
 
         GameObject bg = GameObject.Find("Background");
-        if (bg != null)
+        if (bg == null) return;
+        Image img = bg.GetComponent<Image>();
+        if (img == null) return;
+
+        // Table art lives in Resources/Tables/<item id>.png. No art yet → plain color like before.
+        Sprite art = Resources.Load<Sprite>("Tables/" + theme.id);
+        if (art != null)
         {
-            Image img = bg.GetComponent<Image>();
-            if (img != null) img.color = theme.previewColor;
+            img.sprite = art;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = false;
+            img.color = Color.white;
+            // fill the whole screen without stretching the pixel art (crops the edges on wide phones)
+            AspectRatioFitter fit = bg.GetComponent<AspectRatioFitter>();
+            if (fit == null) fit = bg.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fit.aspectRatio = art.rect.width / art.rect.height;
+        }
+        else
+        {
+            img.sprite = null;
+            img.color = theme.previewColor;
         }
     }
 
