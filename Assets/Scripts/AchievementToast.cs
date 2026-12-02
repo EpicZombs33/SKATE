@@ -192,7 +192,7 @@ public class AchievementToast : MonoBehaviour
         shine.sizeDelta = new Vector2(44f, h * 1.8f); shine.localRotation = Quaternion.Euler(0, 0, -25f);
         var si = shine.gameObject.AddComponent<Image>(); si.color = new Color(1f, 1f, 1f, 0.22f); si.raycastTarget = false;
 
-        SoundManager.Instance?.PlayButtonClick();
+        SoundManager.Instance?.PlayAchievement();
 
         // confetti (more for the celebration)
         int pieces = compact ? 18 : (celebrate ? 70 : 40);

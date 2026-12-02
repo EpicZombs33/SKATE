@@ -204,6 +204,7 @@ public class PowerUpManager : MonoBehaviour
         if (pendingId != null && TableJuice.Instance != null) TableJuice.Instance.PowerUpPop(0, pendingId, PopLabel(pendingId));
         if (pendingId != null) { usedThisGame[pendingId] = Used(pendingId) + 1; pendingId = null; }
         usedThisTurn = true;
+        SoundManager.Instance?.PlayPowerUp();
         RefreshBar();
         FeedbackManager.Instance?.PowerUpUsed();
         AchievementManager.Instance?.OnPowerUpUsed();

@@ -48,6 +48,10 @@ public class SoundManager : MonoBehaviour
     public AudioClip winSound;
     public AudioClip loseSound;
 
+    [Header("Rewards")]
+    public AudioClip achievement;      // achievement / mission banner
+    public AudioClip powerUp;          // a power-up is used
+
     [Header("Volume")]
     [Range(0f, 1f)] public float volume = 0.8f;
 
@@ -140,6 +144,8 @@ public class SoundManager : MonoBehaviour
     public void PlayTurnStart()       => Play(turnStart);
     public void PlayWin()             => Play(winSound);
     public void PlayLose()            => Play(loseSound);
+    public void PlayAchievement()     => Play(achievement != null ? achievement : winSound);
+    public void PlayPowerUp()         => Play(powerUp != null ? powerUp : trickMatch);
 
     // Loops a music clip on FEEL's dedicated Music track (needs an MMSoundManager).
     public void PlayMusic()

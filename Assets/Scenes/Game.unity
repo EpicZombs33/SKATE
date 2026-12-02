@@ -20407,6 +20407,7 @@ GameObject:
   - component: {fileID: 2087130135}
   - component: {fileID: 2087130136}
   - component: {fileID: 2087130137}
+  - component: {fileID: 2087130138}
   m_Layer: 0
   m_Name: SoundManager
   m_TagString: Untagged
@@ -20441,31 +20442,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 813aefa6f9855cb4083767642b799d7a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoundManager
-  audioSource: {fileID: 0}
-  cardPlayed: {fileID: 8300000, guid: 2022dcb1a6b4a7f49ba4f9de4ef3f48e, type: 3}
-  cardDraw: {fileID: 8300000, guid: 86aa66a501648034f8ec69ba5d404514, type: 3}
-  cardDenied: {fileID: 8300000, guid: 5e569d2a692222842bfc96e94520ab9a, type: 3}
-  gameStart: {fileID: 8300000, guid: 16717e03acb0b49f88b3c4a92f46b108, type: 3}
-  letterReceived: {fileID: 8300000, guid: 0d21bb180934c4750a88d2b5148467e9, type: 3}
-  letterRecovered: {fileID: 8300000, guid: 0cc8b736879e846a19b851eb815591a8, type: 3}
-  playerBlocked: {fileID: 8300000, guid: 4267b36b1ce8c4beebe7ef729212f7a8, type: 3}
-  trickMatch: {fileID: 8300000, guid: 7336cd5e6e4f74693ac6c4b607b671ef, type: 3}
-  trickPlayed: {fileID: 8300000, guid: ca77d13bf4f3b7442b324e68259c72e1, type: 3}
-  trickLand: {fileID: 8300000, guid: cc685207a46826746af448ba3a0eaa07, type: 3}
-  buttonClick: {fileID: 8300000, guid: 801a894d272f24eb5ad28f5219e62bfe, type: 3}
-  turnStart: {fileID: 8300000, guid: adb24518d159048ca9cb62d63113784f, type: 3}
-  winSound: {fileID: 8300000, guid: ccdc1026f90774226b4c0759093380b3, type: 3}
-  loseSound: {fileID: 8300000, guid: 9143cc0979f80d945bb7339cd7a44944, type: 3}
+  audioSource: {fileID: 2087130138}
+  cardPlayed: {fileID: 8300000, guid: f6c0073aa315dfd44ba2fa20ede4a244, type: 3}
+  cardDraw: {fileID: 8300000, guid: e1587a7a89a040c43a86c0630c9710d7, type: 3}
+  cardDenied: {fileID: 8300000, guid: 782bbcdb1a33e974faaf398ab6bc487a, type: 3}
+  gameStart: {fileID: 8300000, guid: 19fddb22ed7692e458678881987c0f35, type: 3}
+  letterReceived: {fileID: 8300000, guid: 820929e8a941a854a99f09722a2a36d2, type: 3}
+  letterRecovered: {fileID: 8300000, guid: cc9e1e9e24c5e084c98c884b6f4a8054, type: 3}
+  playerBlocked: {fileID: 8300000, guid: b0de55aeb3ce9864b83b044f62fa8a42, type: 3}
+  trickMatch: {fileID: 8300000, guid: 215da791e859cc647b8c23f96c082ac9, type: 3}
+  trickPlayed: {fileID: 8300000, guid: 4f60af97fa030e441b80722adf0d3470, type: 3}
+  trickLand: {fileID: 8300000, guid: c64fad1f6811ea3468518c324cb757a5, type: 3}
+  buttonClick: {fileID: 8300000, guid: fee46f9eb3331f14da7bc93c2de73131, type: 3}
+  turnStart: {fileID: 8300000, guid: 68a29cb3c6f2d6c49b2db627998d2a1e, type: 3}
+  winSound: {fileID: 8300000, guid: 7018db43fa8fed344bac5ac3430d85a6, type: 3}
+  loseSound: {fileID: 8300000, guid: f468287cd3972a34bbd14a977e92070a, type: 3}
+  achievement: {fileID: 8300000, guid: b0a505b8344cdd24e87c508b3cacaac3, type: 3}
+  powerUp: {fileID: 8300000, guid: 49da2bee63aace4439aceea2de99ffee, type: 3}
   volume: 0.8
   useFeelAudio: 1
   pitchVariation: 0.06
   cardPlayedVariants:
-  - {fileID: 8300000, guid: 7336cd5e6e4f74693ac6c4b607b671ef, type: 3}
-  - {fileID: 8300000, guid: 32f1e2b4aaff8428e9ec30653001a922, type: 3}
+  - {fileID: 8300000, guid: 063e15e1f0a293049ab6b3a94bb515be, type: 3}
+  - {fileID: 8300000, guid: a7f3f39675825ed40a70941188b793f7, type: 3}
   cardDrawVariants:
-  - {fileID: 8300000, guid: 59e2d9940033545829537d70cdc9f04f, type: 3}
+  - {fileID: 8300000, guid: 4c7fbf6c721410c41b01ba0952bc138e, type: 3}
   trickPlayedVariants:
-  - {fileID: 8300000, guid: 699c8284c5263874a914994da288ca1e, type: 3}
+  - {fileID: 8300000, guid: 9a6202e6c5e5137488cd189251a1ab42, type: 3}
   backgroundMusic: {fileID: 8300000, guid: ae7e74295b743cb4ea17c6a29d1549f1, type: 3}
   musicVolume: 0.3
   playMusicOnStart: 1
@@ -20547,6 +20550,103 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   StartShakingButton: 0
+--- !u!82 &2087130138
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2087130134}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &2095288222
 GameObject:
   m_ObjectHideFlags: 0

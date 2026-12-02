@@ -121,7 +121,7 @@ public static class AIPowerUps
         TableJuice.Instance?.PowerUpPop(idx, id, bubble);
         UIManager.Instance?.UpdateStatus(ai.playerName + " " + status);
         if (AIHandUI.Instance != null) AIHandUI.Instance.RefreshAIHands();
-        SoundManager.Instance?.PlayButtonClick();
+        SoundManager.Instance?.PlayPowerUp();
         Debug.Log("AI power-up: " + ai.playerName + " used " + id);
         return true;
     }
