@@ -44,10 +44,12 @@ public class GameManager : MonoBehaviour
 
     void SetupGame()
     {
-        players.Add(new Player("You"));
-        // 3 AIs with random skater nicknames and avatars (all different)
+        var you = new Player("You");
+        players.Add(you);
+        // 3 AIs with random skater nicknames and avatars, plus your own avatar (all 4 different)
         var names   = AINames.PickDifferent(AINames.Nicknames.Length, 3);
-        var avatars = AINames.PickDifferent(AINames.Avatars.Length, 3);
+        var avatars = AINames.PickDifferent(AINames.Avatars.Length, 4);
+        you.avatarIndex = avatars[3];
         for (int i = 0; i < 3; i++)
         {
             var ai = new Player(AINames.Nicknames[names[i]], true);

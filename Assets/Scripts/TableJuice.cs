@@ -96,14 +96,17 @@ public class TableJuice : MonoBehaviour
     {
         int cur = gm.gameOver ? -1 : gm.players.IndexOf(gm.GetCurrentPlayer());
         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
-        for (int i = 1; i < gm.players.Count; i++)
+        for (int i = 0; i < gm.players.Count; i++)
         {
             var ring = AvatarOf(i);
             var img = ring != null ? ring.GetComponent<Image>() : null;
             if (img == null) continue;
             if (!ringColor.ContainsKey(i)) ringColor[i] = img.color;
             bool on = i == cur;
-            img.color = on ? Color.Lerp(new Color(0.95f, 0.45f, 0.10f), new Color(1f, 0.75f, 0.30f), pulse) : ringColor[i];
+            Color hot = i == 0
+                ? Color.Lerp(new Color(0.90f, 0.66f, 0.12f), new Color(1f, 0.88f, 0.40f), pulse)    // you: gold
+                : Color.Lerp(new Color(0.95f, 0.45f, 0.10f), new Color(1f, 0.75f, 0.30f), pulse);   // AI: orange
+            img.color = on ? hot : ringColor[i];
             ring.localScale = Vector3.one * (on ? 1f + 0.06f * pulse : 1f);
         }
         var you = LettersOf(0);
@@ -318,7 +321,13 @@ public class TableJuice : MonoBehaviour
 
     RectTransform AvatarOf(int i)
     {
-        if (i <= 0) return null;
+        if (i < 0) return null;
+        if (i == 0)   // your seat: Face -> FaceMask -> Ring
+        {
+            var lt = LetterTrackerUI.Instance;
+            var face = lt != null ? lt.playerAvatarImage : null;
+            return face != null && face.transform.parent != null ? face.transform.parent.parent as RectTransform : null;
+        }
         var letters = LettersOf(i);
         Transform panel = letters != null ? letters.transform : null;           // letters -> plate -> AI<n>Panel
         while (panel != null && !panel.name.EndsWith("Panel")) panel = panel.parent;

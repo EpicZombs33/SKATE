@@ -36,6 +36,8 @@ public class LetterTrackerUI : MonoBehaviour
     [Header("AI avatar pictures (AI 1, AI 2, AI 3) + the 6 avatar sprites in AINames.Avatars order")]
     public UnityEngine.UI.Image[] aiAvatarImages = new UnityEngine.UI.Image[3];
     public Sprite[] avatarSprites;
+    [Tooltip("Your own avatar picture in your seat (bottom left)")]
+    public UnityEngine.UI.Image playerAvatarImage;
 
     void Awake()
     {
@@ -64,6 +66,12 @@ public class LetterTrackerUI : MonoBehaviour
                 int a = players[i + 1].avatarIndex;
                 if (a >= 0 && a < avatarSprites.Length && avatarSprites[a] != null) aiAvatarImages[i].sprite = avatarSprites[a];
             }
+
+        if (playerAvatarImage != null && avatarSprites != null && players.Count > 0)
+        {
+            int a = players[0].avatarIndex;
+            if (a >= 0 && a < avatarSprites.Length && avatarSprites[a] != null) playerAvatarImage.sprite = avatarSprites[a];
+        }
 
         if (players.Count > 0 && playerLettersText != null)
             playerLettersText.text = playerTwoLines

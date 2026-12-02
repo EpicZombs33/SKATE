@@ -86,15 +86,128 @@ public class TrickAnimationUI : MonoBehaviour
     };
 
     CanvasGroup canvasGroup;
+    TMP_Text    subLabel;                 // "YOU" / "RAD RHONDA" under the trick name
+    RectTransform burst;                  // spinning rays behind the board
+    Image       burstImage;
+    static Sprite burstSprite;
+
+    // Pixel-art sunburst made in code: 16 rays, alternating orange / yellow, fading out in steps.
+    static Sprite MakeBurstSprite()
+    {
+        const int N = 96; const int rays = 16;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point; tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Color32[N * N];
+        float c = (N - 1) / 2f;
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = x - c, dy = y - c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / c;              // 0 center .. 1 edge
+                float ang = Mathf.Atan2(dy, dx) + Mathf.PI;               // 0 .. 2pi
+                int ray = Mathf.FloorToInt(ang / (2f * Mathf.PI / rays)) % rays;
+                float fade = Mathf.Clamp01(1f - r);
+                fade = Mathf.Floor(fade * 4f) / 4f;                        // stepped, pixel-art style
+                bool even = ray % 2 == 0;
+                float a = fade * (even ? 0.85f : 0.55f);
+                if (r < 0.22f) a = Mathf.Max(a, 0.75f);                   // warm core
+                Color32 col = even ? new Color32(255, 150, 30, 255) : new Color32(255, 214, 70, 255);
+                col.a = (byte)(255 * a);
+                px[y * N + x] = col;
+            }
+        tex.SetPixels32(px); tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 8f);
+    }
+
+    // Soft dark spot (pixel-stepped) that quiets the piles behind the burst.
+    static Sprite MakeShadeSprite()
+    {
+        const int N = 64;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point; tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Color32[N * N];
+        float c = (N - 1) / 2f;
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                float a = Mathf.Clamp01(1f - r);
+                a = Mathf.Floor(a * 5f) / 5f;
+                px[y * N + x] = new Color32(10, 10, 20, (byte)(255 * Mathf.Min(0.85f, a * 1.4f)));
+            }
+        tex.SetPixels32(px); tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 8f);
+    }
+
+    RectTransform shade;
+    static Sprite shadeSprite;
+
+    // keep the burst (and its dark spot) centered on the board
+    void CenterBurst()
+    {
+        if (characterImage == null) return;
+        Vector3 world = characterImage.rectTransform.TransformPoint(characterImage.rectTransform.rect.center);
+        Vector3 local = transform.InverseTransformPoint(world);
+        if (burst != null) burst.localPosition = local;
+        if (shade != null) shade.localPosition = local;
+    }
+
+    void BuildBurst()
+    {
+        if (shadeSprite == null) shadeSprite = MakeShadeSprite();
+        var sg = new GameObject("BurstShade", typeof(RectTransform), typeof(Image));
+        shade = (RectTransform)sg.transform;
+        shade.SetParent(transform, false);
+        shade.anchorMin = shade.anchorMax = shade.pivot = new Vector2(0.5f, 0.5f);
+        shade.sizeDelta = new Vector2(1100f, 1100f);
+        var si = sg.GetComponent<Image>(); si.sprite = shadeSprite; si.raycastTarget = false;
+
+        if (burstSprite == null) burstSprite = MakeBurstSprite();
+        var go = new GameObject("Burst", typeof(RectTransform), typeof(Image));
+        burst = (RectTransform)go.transform;
+        burst.SetParent(transform, false);
+        burst.SetAsFirstSibling();                                        // behind the board
+        shade.SetAsFirstSibling();                                        // dark spot behind the burst
+        burst.anchorMin = burst.anchorMax = burst.pivot = new Vector2(0.5f, 0.5f);
+        burst.sizeDelta = new Vector2(1000f, 1000f);
+        if (characterImage != null)
+        {
+            // center the burst on the board
+            Vector3 world = characterImage.rectTransform.TransformPoint(characterImage.rectTransform.rect.center);
+            burst.localPosition = transform.InverseTransformPoint(world);
+        }
+        burstImage = go.GetComponent<Image>();
+        burstImage.sprite = burstSprite; burstImage.raycastTarget = false;
+    }
+
+    TMP_Text hiddenStatus; float hiddenStatusAlpha = 1f;
+    void RestoreStatus()
+    {
+        if (hiddenStatus != null) hiddenStatus.alpha = hiddenStatusAlpha;
+        hiddenStatus = null;
+    }
+
+    void Update()
+    {
+        if (burst != null && canvasGroup != null && canvasGroup.alpha > 0f)
+            burst.Rotate(0f, 0f, -35f * Time.unscaledDeltaTime);
+    }
 
     void Awake()
     {
         Instance = this;
 
-        // Solid dark background so the character is always readable
+        // No dark see-through screen any more — the table stays visible and a color burst
+        // spins behind the board instead (BuildBurst).
         Image bg = GetComponent<Image>();
         if (bg == null) bg = gameObject.AddComponent<Image>();
-        bg.color = new Color(0.05f, 0.05f, 0.12f, 0.93f);
+        bg.color = new Color(0f, 0f, 0f, 0f);
+        bg.raycastTarget = false;
+
+        // a little quicker so turns keep moving
+        preDelay           = Mathf.Min(preDelay, 0.35f);
+        holdAfterAnimation = Mathf.Min(holdAfterAnimation, 0.35f);
+        fadeTime           = Mathf.Min(fadeTime, 0.2f);
 
         canvasGroup = GetComponent<CanvasGroup>();
         if (canvasGroup == null) canvasGroup = gameObject.AddComponent<CanvasGroup>();
@@ -116,12 +229,24 @@ public class TrickAnimationUI : MonoBehaviour
 
             trickLabel.alignment          = TMPro.TextAlignmentOptions.Top;
             trickLabel.enableAutoSizing   = false;
-            trickLabel.fontSize           = 48;
+            trickLabel.fontSize           = 96;
             trickLabel.fontStyle          = TMPro.FontStyles.Bold;
-            trickLabel.color              = Color.white;
+            trickLabel.color              = new Color(1f, 0.80f, 0.16f);   // gold
             trickLabel.textWrappingMode   = TextWrappingModes.NoWrap;
+            trickLabel.outlineWidth       = 0.22f;
+            trickLabel.outlineColor       = new Color32(20, 20, 30, 255);
+
+            // smaller white line under the trick name: who did it
+            subLabel = Instantiate(trickLabel, trickLabel.transform.parent);
+            subLabel.name = "WhoLabel";
+            subLabel.fontSize = 40;
+            subLabel.color = Color.white;
+            subLabel.rectTransform.anchoredPosition = new Vector2(0f, -175f);
+            subLabel.rectTransform.sizeDelta = new Vector2(800f, 60f);
+            subLabel.text = "";
         }
 
+        BuildBurst();
         LoadAnimations();
     }
 
@@ -269,6 +394,7 @@ public class TrickAnimationUI : MonoBehaviour
         if (entry == null || entry.frames == null || entry.frames.Length == 0) return;
 
         string label = playerName.ToUpper() + "\n" + entry.trickName.ToUpper() + "!";
+        RestoreStatus();
         StopAllCoroutines();
         StartCoroutine(RunFrames(entry.frames, label, entry.fps, preDelay,
             entry.boardFrames, entry.wheelsFrames, entry.deckFrames));
@@ -283,6 +409,7 @@ public class TrickAnimationUI : MonoBehaviour
         Sprite[] frames = GetEventFrames(folderName);
         if (frames == null || frames.Length == 0) return;
 
+        RestoreStatus();
         StopAllCoroutines();
         StartCoroutine(RunFrames(frames, label, 12, pre,
             LoadBoardSprites(folderName), LoadWheelsSprites(folderName),
@@ -320,17 +447,39 @@ public class TrickAnimationUI : MonoBehaviour
 
         if (pre > 0f) yield return new WaitForSeconds(pre);
 
-        if (trickLabel != null) trickLabel.text = label;
+        // "RAD RHONDA\nKICKFLIP!" -> big gold "KICKFLIP!" with "RAD RHONDA" under it
+        string who = "", what = label ?? "";
+        int nl = what.IndexOf('\n');
+        if (nl >= 0) { who = what.Substring(0, nl); what = what.Substring(nl + 1); }
+        if (trickLabel != null) trickLabel.text = what;
+        if (subLabel   != null) subLabel.text   = who;
 
-        // Fade in
+        CenterBurst();
+
+        // red burst for bad news (BLOCKED / MISSED), orange-gold for everything else
+        bool bad = what.Contains("BLOCKED") || what.Contains("MISSED");
+        if (burstImage != null) burstImage.color = bad ? new Color(1f, 0.35f, 0.35f) : Color.white;
+
+        // the turn message would sit under the board — hide it until the popup is gone
+        RestoreStatus();
+        TMP_Text status = UIManager.Instance != null ? UIManager.Instance.statusText : null;
+        if (status != null) { hiddenStatus = status; hiddenStatusAlpha = status.alpha; status.alpha = 0f; }
+
+        // Fade in: burst grows, trick name slams down from big
         float t = 0f;
         while (t < 1f)
         {
-            t += Time.deltaTime / 0.15f;
-            canvasGroup.alpha = Mathf.Clamp01(t);
+            t += Time.deltaTime / 0.18f;
+            float k = Mathf.Clamp01(t);
+            canvasGroup.alpha = k;
+            float ease = 1f - (1f - k) * (1f - k);
+            if (burst != null) burst.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, ease);
+            if (shade != null) shade.localScale = Vector3.one * Mathf.Lerp(0.7f, 1f, ease);
+            if (trickLabel != null) trickLabel.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.8f, 1f, ease);
             yield return null;
         }
         canvasGroup.alpha = 1f;
+        if (trickLabel != null) trickLabel.rectTransform.localScale = Vector3.one;
 
         // Render order: board layers (back) < character < deck design (front, on top of the deck)
         if (characterImage  != null) characterImage.transform.SetAsLastSibling();
@@ -388,6 +537,7 @@ public class TrickAnimationUI : MonoBehaviour
         }
 
         canvasGroup.alpha = 0f;
+        RestoreStatus();
         IsPlaying = false;
     }
 }

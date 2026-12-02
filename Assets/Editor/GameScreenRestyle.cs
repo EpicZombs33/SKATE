@@ -940,6 +940,123 @@ public static class GameScreenRestyle
         Debug.Log("Slower AI: each AI now thinks 1.4 - 2.6 seconds. Press Ctrl+S to save.");
     }
 
+    // Step 10: your own seat (bottom left) — a ring with your avatar and a little fan of your
+    // card backs, matching the AI seats. Sits right above the YOU plate and replaces the tiny skater.
+    [MenuItem("Tools/Game Screen - 10 Player Seat")]
+    static void PlayerSeatSetup()
+    {
+        Transform safe = SafeArea();
+        if (safe == null) return;
+        LetterTrackerUI tracker = Object.FindObjectOfType<LetterTrackerUI>(true);
+        if (tracker == null) { Debug.LogWarning("Player Seat: no LetterTrackerUI — is the Game scene open?"); return; }
+        Sprite disc = Import("seat_disc", Vector4.zero);
+        Sprite mask = Import("seat_face_mask", Vector4.zero);
+        if (disc == null || mask == null) return;
+        var avatars = new Sprite[AINames.Avatars.Length];
+        for (int i = 0; i < avatars.Length; i++) avatars[i] = ImportAt("Assets/Sprites/Avatars/avatar_" + AINames.Avatars[i] + ".png");
+
+        Undo.SetCurrentGroupName("Game Screen - 10 Player Seat");
+        int group = Undo.GetCurrentGroup();
+
+        // seat: centered over the left column (42 art px wide), just above the YOU plate (top at 15 px)
+        GameObject seat = Child(safe, "PlayerSeat");
+        var srt = (RectTransform)seat.transform; Undo.RecordObject(srt, "Seat place");
+        srt.anchorMin = srt.anchorMax = Vector2.zero; srt.pivot = new Vector2(0.5f, 0.5f);
+        srt.localRotation = Quaternion.identity; srt.localScale = Vector3.one;
+        srt.sizeDelta = new Vector2(42 * PX, 30 * PX);
+        srt.anchoredPosition = new Vector2(22 * PX, 31 * PX);
+        var ps = seat.GetComponent<PlayerSeat>();
+        if (ps == null) ps = Undo.AddComponent<PlayerSeat>(seat);
+        Undo.RecordObject(ps, "Seat refs");
+
+        // card backs fanned behind the ring (same spacing and tilt as the AI fans)
+        GameObject fan = Child(seat.transform, "CardFan");
+        At(fan, Vector2.zero, new Vector2(22, 22));
+        ps.fanCards = new Image[3];
+        for (int k = 0; k < 3; k++)
+        {
+            float j = k - 1;
+            GameObject c = Child(fan.transform, "Card" + k, typeof(Image));
+            var crt = (RectTransform)c.transform; Undo.RecordObject(crt, "Fan card");
+            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0.5f, 0.5f);
+            crt.localScale = Vector3.one;
+            crt.sizeDelta = new Vector2(12 * PX, 17 * PX);
+            crt.anchoredPosition = new Vector2(j * 32f, 16f - Mathf.Abs(j) * 8f);
+            crt.localRotation = Quaternion.Euler(0, 0, -j * 18f);
+            var ci = c.GetComponent<Image>(); ci.raycastTarget = false; ci.preserveAspect = true;
+            ps.fanCards[k] = ci;
+        }
+
+        // ring -> round mask -> your face
+        GameObject ringGo = Child(seat.transform, "Ring", typeof(Image));
+        At(ringGo, Vector2.zero, new Vector2(22, 22));
+        var ri = ringGo.GetComponent<Image>(); Undo.RecordObject(ri, "Ring");
+        ri.sprite = disc; ri.color = new Color(0.23f, 0.24f, 0.32f); ri.raycastTarget = false;
+        GameObject maskGo = Child(ringGo.transform, "FaceMask", typeof(Image), typeof(Mask));
+        At(maskGo, Vector2.zero, new Vector2(18, 18));
+        var mi = maskGo.GetComponent<Image>(); mi.sprite = mask; mi.color = Color.white; mi.raycastTarget = false;
+        maskGo.GetComponent<Mask>().showMaskGraphic = false;
+        GameObject face = Child(maskGo.transform, "Face", typeof(Image));
+        At(face, Vector2.zero, new Vector2(18, 18));
+        var fi = face.GetComponent<Image>(); Undo.RecordObject(fi, "Face");
+        fi.sprite = avatars[0]; fi.color = Color.white; fi.raycastTarget = false;
+
+        Undo.RecordObject(tracker, "Player avatar");
+        tracker.playerAvatarImage = fi;
+        if (tracker.avatarSprites == null || tracker.avatarSprites.Length == 0) tracker.avatarSprites = avatars;
+
+        // hide the tiny idle skater (all its layers) — your ring replaces it
+        foreach (string n in new[] { "BoardLayer", "WheelsLayer", "DeckGraphicLayer", "DeckDesignLayer", "IdleSkaterUIImage" })
+            foreach (var tr in Resources.FindObjectsOfTypeAll<Transform>())
+            {
+                if (tr.name != n || EditorUtility.IsPersistent(tr) || !tr.gameObject.scene.IsValid() || tr.parent != safe) continue;
+                Undo.RecordObject(tr.gameObject, "Hide skater");
+                tr.gameObject.SetActive(false);
+            }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Player Seat done. Press Ctrl+S to save, or Ctrl+Z to undo.");
+    }
+
+    // Step 10b: the yellow turn message ("YOUR TURN! PLAY A CARD...") bigger so it's easy to read.
+    [MenuItem("Tools/Game Screen - 10b Bigger Turn Message")]
+    static void BiggerStatus()
+    {
+        GameObject status = Find("StatusText");
+        if (status == null) { Debug.LogWarning("Bigger Turn Message: couldn't find StatusText — is the Game scene open?"); return; }
+        var t = status.GetComponent<TMP_Text>();
+        var rt = (RectTransform)status.transform;
+        Undo.RecordObject(rt, "Status size");
+        rt.sizeDelta = new Vector2(1400, 72);
+        if (t != null)
+        {
+            Undo.RecordObject(t, "Status text");
+            t.enableAutoSizing = true;          // 42 normally, shrinks only if a long message won't fit
+            t.fontSizeMax = 42; t.fontSizeMin = 30; t.fontSize = 42;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Bigger Turn Message done (size 42). Press Ctrl+S to save.");
+    }
+
+    // Step 10c: "YOU" and your letters on the YOU plate bigger (26 -> 34).
+    [MenuItem("Tools/Game Screen - 10c Bigger YOU Plate")]
+    static void BiggerYou()
+    {
+        GameObject you = Find("PlayerScoreText");
+        var t = you != null ? you.GetComponent<TMP_Text>() : null;
+        if (t == null) { Debug.LogWarning("Bigger YOU Plate: couldn't find PlayerScoreText — is the Game scene open?"); return; }
+        Undo.RecordObject(t, "YOU size");
+        t.enableAutoSizing = false;
+        t.fontSize = 34;
+        t.lineSpacing = -14;
+        t.alignment = TextAlignmentOptions.Center;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Bigger YOU Plate done (size 34). Press Ctrl+S to save.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

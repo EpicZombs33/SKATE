@@ -29,6 +29,8 @@ public class CardDragHandler : MonoBehaviour,
     int       originalIndex;
     Vector2   originalPos;
     bool      cardWasPlayed;   // true once the play was accepted by HandUIManager
+    bool      dragging;        // between OnBeginDrag and OnEndDrag
+    float     strandedTime;    // how long the card has sat on the drag layer with no drag going on
 
     void Awake()
     {
@@ -51,6 +53,8 @@ public class CardDragHandler : MonoBehaviour,
     public void OnBeginDrag(PointerEventData e)
     {
         cardWasPlayed = false;
+        dragging = true;
+        strandedTime = 0f;
 
         // Save original layout position so we can snap back
         originalParent = transform.parent;
@@ -89,6 +93,7 @@ public class CardDragHandler : MonoBehaviour,
     // ── IEndDragHandler ───────────────────────────────────────────
     public void OnEndDrag(PointerEventData e)
     {
+        dragging = false;
         CardDropZone.HighlightAll(false);
 
         canvasGroup.alpha          = 1f;
@@ -109,6 +114,28 @@ public class CardDragHandler : MonoBehaviour,
 
         if (hoverEffect != null) hoverEffect.enabled = true;
     }
+
+    // Safety net: if a card is ever left on the drag layer (the drag got cut off, e.g. by the
+    // pause menu or the hand refreshing mid-drag), it would draw on top of everything — even
+    // the pause menu. Put it back in the hand, or remove it if it was already played.
+    void Update()
+    {
+        if (dragging || dragLayer == null || transform.parent != dragLayer) { strandedTime = 0f; return; }
+        strandedTime += Time.unscaledDeltaTime;
+        if (strandedTime < 0.5f) return;   // give a played card a moment to be cleaned up normally
+
+        CardDropZone.HighlightAll(false);
+        canvasGroup.alpha = 1f;
+        canvasGroup.blocksRaycasts = true;
+        if (hoverEffect != null) hoverEffect.enabled = true;
+        if (cardWasPlayed || originalParent == null) { Destroy(gameObject); return; }
+        transform.SetParent(originalParent, worldPositionStays: false);
+        transform.SetSiblingIndex(Mathf.Min(originalIndex, originalParent.childCount - 1));
+        rt.anchoredPosition = originalPos;
+    }
+
+    // If the card gets switched off mid-drag (no OnEndDrag), make sure the safety net can run.
+    void OnDisable() { dragging = false; }
 
     // Called by CardDropZone.OnDrop when the card is released over the discard pile.
     public void NotifyPlayed()
