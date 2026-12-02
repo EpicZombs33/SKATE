@@ -11,7 +11,11 @@ using TMPro;
 ///   Peek         — reveal a random opponent's hand
 ///   Skip Turn    — the next player loses their turn
 ///   Letter Shield— blocks the next letter you'd receive
-///   Big Hand     — hold 1 more card for the rest of the game (up to 7)
+///   Big Hand     — hold 1 more card for the rest of the game
+///
+/// LIMITS: only 1 power-up per turn. Per game: Big Hand x1, Shield x2, Skip x2, Reroll x2
+/// (Extra Draw and Peek: no game cap). Extra Draw can only take you 1 card past your hand
+/// limit, and a hand never goes over 7 cards.
 /// </summary>
 public class PowerUpManager : MonoBehaviour
 {
@@ -27,7 +31,32 @@ public class PowerUpManager : MonoBehaviour
     public TMP_Text shieldLabel;
     public TMP_Text bigHandLabel;
 
-    public const int MaxHand = 7;
+    public const int MaxHand = 6;          // Big Hand can raise the hand limit to this
+    public const int AbsoluteMaxCards = 7; // nothing can put more than this in your hand
+
+    // uses allowed per game (missing = no game cap)
+    static readonly System.Collections.Generic.Dictionary<string, int> GameCap =
+        new System.Collections.Generic.Dictionary<string, int>
+        { { "pu_hand", 1 }, { "pu_shield", 2 }, { "pu_skip", 2 }, { "pu_reroll", 2 } };
+    readonly System.Collections.Generic.Dictionary<string, int> usedThisGame =
+        new System.Collections.Generic.Dictionary<string, int>();
+    bool usedThisTurn;
+    bool wasMyTurn;
+    string pendingId;   // the power-up that passed Ready() and is being used right now
+
+    // reset "1 per turn" each time your turn starts
+    void Update()
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.players == null || gm.players.Count == 0) return;
+        bool mine = !gm.gameOver && gm.GetCurrentPlayer() == gm.players[0];
+        if (mine && !wasMyTurn) { usedThisTurn = false; RefreshBar(); }
+        if (!mine && wasMyTurn) RefreshBar();
+        wasMyTurn = mine;
+    }
+
+    int Used(string id) => usedThisGame.TryGetValue(id, out int n) ? n : 0;
+    bool CapReached(string id) => GameCap.TryGetValue(id, out int cap) && Used(id) >= cap;
 
     bool expanded = false;
 
@@ -61,6 +90,9 @@ public class PowerUpManager : MonoBehaviour
     {
         if (!Ready("pu_draw")) return;
         if (GameManager.Instance.DrawPileCount == 0) { UIManager.Instance.UpdateStatus("The draw pile is empty — no cards to draw."); return; }
+        Player me = GameManager.Instance.players[0];
+        int limit = Mathf.Min(me.hand.maxHandSize + 1, AbsoluteMaxCards);
+        if (me.hand.hand.Count >= limit) { UIManager.Instance.UpdateStatus("Your hand is too full for an Extra Draw — play a card first."); return; }
         ShopInventory.UseConsumable("pu_draw");
         Player human = GameManager.Instance.players[0];
         GameManager.Instance.DrawCard(human);
@@ -155,6 +187,9 @@ public class PowerUpManager : MonoBehaviour
     // ── Shared hook after any power-up activates ─────────────────
     void OnActivated()
     {
+        if (pendingId != null) { usedThisGame[pendingId] = Used(pendingId) + 1; pendingId = null; }
+        usedThisTurn = true;
+        RefreshBar();
         FeedbackManager.Instance?.PowerUpUsed();
         AchievementManager.Instance?.OnPowerUpUsed();
         DailyManager.Instance?.OnPowerUpUsed();
@@ -179,6 +214,18 @@ public class PowerUpManager : MonoBehaviour
             UIManager.Instance?.UpdateStatus("You don't have that power-up — buy it in the shop.");
             return false;
         }
+        if (usedThisTurn)
+        {
+            UIManager.Instance?.UpdateStatus("Only 1 power-up per turn!");
+            return false;
+        }
+        if (CapReached(id))
+        {
+            int cap = GameCap[id];
+            UIManager.Instance?.UpdateStatus("You can only use that " + (cap == 1 ? "once" : cap + " times") + " per game.");
+            return false;
+        }
+        pendingId = id;
         return true;
     }
 
@@ -197,9 +244,11 @@ public class PowerUpManager : MonoBehaviour
         if (label != null)
         {
             int n = ShopInventory.GetCount(id);
-            // none left = dimmed tile text, so it's clear at a glance what you can use
-            string c = n > 0 ? "#FFFFFF" : "#8A8FA0";
-            label.text = "<color=" + c + ">" + name + "\n<size=80%>x" + n + "</size></color>";
+            bool blocked = usedThisTurn || CapReached(id);
+            // none left or can't use right now = dimmed tile text, so it's clear at a glance what you can use
+            string c = n > 0 && !blocked ? "#FFFFFF" : "#8A8FA0";
+            string count = CapReached(id) ? "used" : "x" + n;
+            label.text = "<color=" + c + ">" + name + "\n<size=80%>" + count + "</size></color>";
         }
     }
 }

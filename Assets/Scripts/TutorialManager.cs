@@ -146,6 +146,8 @@ public class TutorialManager : MonoBehaviour
         bool pausedByOthers = Time.timeScale == 0f && !blocking;
         if (root.gameObject.activeSelf) spot.enabled = !pausedByOthers;
         if (bubble != null) bubble.gameObject.SetActive(showing && !pausedByOthers);
+        if (ghost != null) ghost.gameObject.SetActive(!pausedByOthers);
+        if (pointer != null) pointer.gameObject.SetActive(!pausedByOthers);
         if (pausedByOthers) return;
 
         if (showing) { UpdateShowing(gm); return; }
@@ -290,7 +292,7 @@ public class TutorialManager : MonoBehaviour
     }
 
     // ── show / close ────────────────────────────────────────────
-    void Show(string title, string sub, bool block, RectTransform[] spots, RectTransform pointAt)
+    void Show(string title, string sub, bool block, RectTransform[] spots, RectTransform pointAt, bool catchTaps = false)
     {
         EnsureStyle();
         targets.Clear();
@@ -299,7 +301,7 @@ public class TutorialManager : MonoBehaviour
         root.gameObject.SetActive(true);
         spot.enabled = true;
         spot.dimAlpha = targets.Count > 0 || block ? 0.72f : 0f;
-        blocker.SetActive(block);
+        blocker.SetActive(block || catchTaps);
         if (block) { prevTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f; Time.timeScale = 0f; }
         BuildBubble(title, block ? sub + "\n<size=80%><color=#8A8478>tap anywhere to continue</color></size>" : sub, pointAt);
         RefreshHoles();
@@ -311,7 +313,7 @@ public class TutorialManager : MonoBehaviour
         PlayerPrefs.SetInt(TipKey + id, 1); PlayerPrefs.Save();
         currentTip = id;
         lastTipTime = Time.unscaledTime;
-        Show(title, sub + "  -  tap to close", false, new RectTransform[0], at);
+        Show(title, sub + "\n<size=80%><color=#8A8478>tap anywhere to close</color></size>", false, new RectTransform[0], at, true);
         return true;
     }
 
@@ -369,7 +371,8 @@ public class TutorialManager : MonoBehaviour
 
         // gold TIP tag on the top-left corner
         var tag = NewUI("Tag", bubble);
-        SetTile(tag.gameObject.AddComponent<Image>(), new Color(0.94f, 0.72f, 0.16f));
+        var tagImg = tag.gameObject.AddComponent<Image>(); tagImg.raycastTarget = false;
+        SetTile(tagImg, new Color(0.94f, 0.72f, 0.16f));
         tag.anchorMin = tag.anchorMax = new Vector2(0, 1); tag.pivot = new Vector2(0, 0.5f);
         tag.sizeDelta = new Vector2(110, 52); tag.anchoredPosition = new Vector2(22, 0);
         var tt = MakeText(tag, "TIP", 32, new Color(0.16f, 0.10f, 0.02f));
@@ -384,6 +387,9 @@ public class TutorialManager : MonoBehaviour
             float y = r.yMax + h / 2f + 46f;
             bool below = y + h / 2f > safe.rect.height / 2f - 10f;   // no room above? go below it
             if (below) y = r.yMin - h / 2f - 46f;
+            // never let it leave the screen (top/bottom), even if the thing it points at is near an edge
+            float halfH = safe.rect.height / 2f;
+            y = Mathf.Clamp(y, -halfH + h / 2f + 50f, halfH - h / 2f - 40f);   // room for the TIP tag and tail
             bubble.anchoredPosition = new Vector2(x, y);
             MakeTail(bubble, r.center.x - x, below);
         }
@@ -446,10 +452,13 @@ public class TutorialManager : MonoBehaviour
         var hm = HandUIManager.Instance;
         if (hm == null || hm.cardPrefab == null || hm.handPanel == null || hm.handPanel.childCount == 0) return;
         var source = hm.handPanel.GetChild(0);
-        var go = Instantiate(source.gameObject, root);
+        var srcDisplay = source.GetComponent<CardDisplay>();
+        var go = Instantiate(hm.cardPrefab, root);
         go.name = "_TutorialGhost";
-        foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
-            if (!(mb is UnityEngine.EventSystems.UIBehaviour) && !(mb is CardDisplay)) mb.enabled = false;   // keep its looks, drop its scripts
+        var gd = go.GetComponent<CardDisplay>();
+        if (gd != null && srcDisplay != null) gd.SetCard(srcDisplay.GetCardData());
+        foreach (var g in go.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;   // never block a real drop
+        foreach (var b in go.GetComponentsInChildren<Selectable>(true)) b.enabled = false;
         var cg = go.GetComponent<CanvasGroup>(); if (cg == null) cg = go.AddComponent<CanvasGroup>();
         cg.alpha = 0.6f; cg.blocksRaycasts = false; cg.interactable = false;
         ghost = (RectTransform)go.transform;
@@ -495,9 +504,11 @@ public class TutorialManager : MonoBehaviour
 
     RectTransform Discard()
     {
+        // the discard pile itself (the drop area around it is much bigger than the pile)
+        if (DiscardPileUI.Instance != null) return (RectTransform)DiscardPileUI.Instance.transform;
         if (CardDropZone.All != null && CardDropZone.All.Count > 0 && CardDropZone.All[0] != null)
             return (RectTransform)CardDropZone.All[0].transform;
-        return DiscardPileUI.Instance != null ? (RectTransform)DiscardPileUI.Instance.transform : null;
+        return null;
     }
 
     RectTransform DrawPile() => DrawPileUI.Instance != null ? (RectTransform)DrawPileUI.Instance.transform : null;

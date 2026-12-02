@@ -27,7 +27,7 @@ public class DeckManager
         AddCards("Tail Grab",   CardType.Trick, "", 0, "", 10);
 
         // Wildcard — rare trick that matches ANY active trick (and any trick matches it)
-        AddCards("Wildcard",    CardType.Trick, "", 0, "", 4);
+        AddCards("Wildcard",    CardType.Trick, "", 0, "", 6);
 
         // --- OBSTACLE CARDS (24 total) — each blocks the next player from playing a trick ---
         AddCards("Work Zone",       CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 6);

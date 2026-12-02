@@ -51,6 +51,14 @@ public class DiscardPileUI : MonoBehaviour
     }
 
     /// <summary>Call once per card discarded. Passing the CardData shows it face-up on top.</summary>
+    /// <summary>After a reshuffle only the top card is left on the discard pile.</summary>
+    public void SetCount(int count)
+    {
+        discardCount = Mathf.Max(0, count);
+        if (countText != null) countText.text = discardCount.ToString();
+        UpdateStackLayers();
+    }
+
     public void AddToDiscard(CardData card, int amount = 1)
     {
         discardCount += amount;

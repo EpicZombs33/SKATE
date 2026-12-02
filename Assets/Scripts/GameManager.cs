@@ -14,6 +14,7 @@ public class GameManager : MonoBehaviour
     private DeckManager deckManager = new DeckManager();
     public List<Player> players = new List<Player>();
     private List<CardData> drawPile = new List<CardData>();
+    private List<CardData> discardPile = new List<CardData>();   // played cards (not specials) — reshuffled in when the draw pile runs out
     private int currentPlayerIndex = 0;
     public TurnManager turnManager;
     public AIPlayer aiPlayer;
@@ -176,11 +177,35 @@ public class GameManager : MonoBehaviour
         CardData card = drawPile[0];
         drawPile.RemoveAt(0);
         player.hand.AddCard(card);
+        if (drawPile.Count == 0) ReshuffleDiscard();   // never leave the draw pile empty if there are cards to reuse
 
         if (DrawPileUI.Instance != null)
             DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
         if (AIHandUI.Instance != null)
             AIHandUI.Instance.RefreshAIHands();
+    }
+
+    /// <summary>A played card goes on the discard pile (specials never come back into the deck).</summary>
+    public void AddToDiscardPile(CardData card)
+    {
+        if (card == null || card.cardType == CardType.Special) return;
+        discardPile.Add(card);
+        if (drawPile.Count == 0) ReshuffleDiscard();
+    }
+
+    // Draw pile ran out: shuffle the discard pile (all but its top card) into a new draw pile.
+    void ReshuffleDiscard()
+    {
+        if (discardPile.Count < 2) return;
+        CardData top = discardPile[discardPile.Count - 1];
+        discardPile.RemoveAt(discardPile.Count - 1);
+        drawPile.AddRange(discardPile);
+        discardPile.Clear();
+        discardPile.Add(top);
+        ShuffleDeck();
+        if (DiscardPileUI.Instance != null) DiscardPileUI.Instance.SetCount(1);
+        if (DrawPileUI.Instance != null)    DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+        Debug.Log("Draw pile was empty — reshuffled " + drawPile.Count + " cards from the discard pile.");
     }
 
     void ShuffleDeck()

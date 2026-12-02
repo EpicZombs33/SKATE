@@ -66,6 +66,7 @@ public class TurnManager : MonoBehaviour
             player.specialHand.RemoveCard(card);
         else
             player.hand.RemoveCard(card);
+        gameManager.AddToDiscardPile(card);   // so it can be reshuffled back in when the draw pile runs out
 
         // Count discarded cards (Recovery also discards the required trick card)
         int discarded = usedRecoveryTrick ? 2 : 1;
@@ -174,6 +175,7 @@ public class TurnManager : MonoBehaviour
         {
             CardData trickCard = player.hand.GetCard(card.requiredTrickCard);
             player.hand.RemoveCard(trickCard);
+            gameManager.AddToDiscardPile(trickCard);
             player.RecoverLetters(card.recoveryAmount);
             usedRecoveryTrick = true;
             Debug.Log(player.playerName + " recovered " + card.recoveryAmount + " letter(s)!");

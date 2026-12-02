@@ -1104,6 +1104,27 @@ public static class GameScreenRestyle
         Debug.Log("Big Hand power-up added. Press Ctrl+S to save.");
     }
 
+    // Step 10d: the AIs' S-K-A-T-E letters bigger (26 -> 34, same as your YOU plate).
+    [MenuItem("Tools/Game Screen - 10d Bigger AI Letters")]
+    static void BiggerAILetters()
+    {
+        int done = 0;
+        for (int n = 1; n <= 3; n++)
+        {
+            GameObject g = Find("AI" + n + "ScoreText");
+            var t = g != null ? g.GetComponent<TMP_Text>() : null;
+            if (t == null) { Debug.LogWarning("Bigger AI Letters: couldn't find AI" + n + "ScoreText"); continue; }
+            Undo.RecordObject(t, "AI letters size");
+            t.enableAutoSizing = false;
+            t.fontSize = 34;
+            t.alignment = TextAlignmentOptions.Center;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            done++;
+        }
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Bigger AI Letters: " + done + " of 3 done (size 34). Press Ctrl+S to save.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {
