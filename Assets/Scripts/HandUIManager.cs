@@ -90,7 +90,7 @@ public class HandUIManager : MonoBehaviour
         }
 
         // Block ending turn if the player still needs to draw replacement cards
-        int needed = Mathf.Max(0, 5 - humanPlayer.hand.hand.Count);
+        int needed = Mathf.Max(0, humanPlayer.hand.maxHandSize - humanPlayer.hand.hand.Count);
         if (needed > 0 && GameManager.Instance.DrawPileCount > 0)
         {
             UIManager.Instance.UpdateStatus(

@@ -72,6 +72,7 @@ public static class ShopCatalog
         new ShopItem("pu_draw",   "Extra Draw",    ShopCategory.PowerUp, 80,  new Color(0.20f, 0.60f, 0.30f), consumable: true),
         new ShopItem("pu_peek",   "Peek",          ShopCategory.PowerUp, 110, new Color(0.45f, 0.25f, 0.70f), consumable: true),
         new ShopItem("pu_reroll", "Hand Reroll",   ShopCategory.PowerUp, 140, new Color(0.15f, 0.55f, 0.55f), consumable: true),
+        new ShopItem("pu_hand",   "Big Hand",      ShopCategory.PowerUp, 150, new Color(0.85f, 0.63f, 0.12f), consumable: true),
         new ShopItem("pu_skip",   "Skip Turn",     ShopCategory.PowerUp, 170, new Color(0.70f, 0.25f, 0.20f), consumable: true),
         new ShopItem("pu_shield", "Letter Shield", ShopCategory.PowerUp, 200, new Color(0.25f, 0.45f, 0.80f), consumable: true),
 

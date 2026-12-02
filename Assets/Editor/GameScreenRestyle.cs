@@ -1057,6 +1057,53 @@ public static class GameScreenRestyle
         Debug.Log("Bigger YOU Plate done (size 34). Press Ctrl+S to save.");
     }
 
+    // Step 11: BIG HAND power-up button (hold 1 more card for the rest of the game).
+    // Copies the SHIELD tile, points it at PowerUpManager.UseBigHand, re-lays out the menu,
+    // and sets up the shop art (Resources/ShopPreviews/pu_hand.png).
+    [MenuItem("Tools/Game Screen - 11 Big Hand Power-Up")]
+    static void BigHandPowerUp()
+    {
+        var mgr = Object.FindObjectOfType<PowerUpManager>(true);
+        GameObject panel = Find("PowerUpsPanel");
+        if (mgr == null || panel == null) { Debug.LogWarning("Big Hand: need PowerUpManager and PowerUpsPanel — is the Game scene open?"); return; }
+        ImportAt("Assets/Resources/ShopPreviews/pu_hand.png");
+
+        Undo.SetCurrentGroupName("Game Screen - 11 Big Hand Power-Up");
+        int group = Undo.GetCurrentGroup();
+
+        Transform existing = panel.transform.Find("BigHandButton");
+        GameObject b;
+        if (existing != null) b = existing.gameObject;
+        else
+        {
+            Transform src = panel.transform.Find("ShieldButton");
+            if (src == null && panel.transform.childCount > 0) src = panel.transform.GetChild(panel.transform.childCount - 1);
+            if (src == null) { Debug.LogWarning("Big Hand: no power-up button to copy"); return; }
+            b = Object.Instantiate(src.gameObject, panel.transform);
+            b.name = "BigHandButton";
+            Undo.RegisterCreatedObjectUndo(b, "Big Hand button");
+        }
+        b.SetActive(true);
+
+        var btn = b.GetComponent<Button>();
+        if (btn != null)
+        {
+            Undo.RecordObject(btn, "Big Hand click");
+            for (int i = btn.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+                UnityEditor.Events.UnityEventTools.RemovePersistentListener(btn.onClick, i);
+            UnityEditor.Events.UnityEventTools.AddVoidPersistentListener(btn.onClick, mgr.UseBigHand);
+        }
+        var label = b.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) { Undo.RecordObject(label, "Big Hand label"); label.text = "BIG HAND\n<size=80%>x0</size>"; }
+        Undo.RecordObject(mgr, "Big Hand label ref");
+        mgr.bigHandLabel = label;
+
+        Undo.CollapseUndoOperations(group);
+        PowerUpsMenu();   // re-lay out the menu: 6 tiles, 3 rows
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+        Debug.Log("Big Hand power-up added. Press Ctrl+S to save.");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
     static void Tile(GameObject go, Sprite tile, Vector2 corner, Vector2 pos)
     {

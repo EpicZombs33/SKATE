@@ -11,6 +11,7 @@ using TMPro;
 ///   Peek         — reveal a random opponent's hand
 ///   Skip Turn    — the next player loses their turn
 ///   Letter Shield— blocks the next letter you'd receive
+///   Big Hand     — hold 1 more card for the rest of the game (up to 7)
 /// </summary>
 public class PowerUpManager : MonoBehaviour
 {
@@ -24,6 +25,9 @@ public class PowerUpManager : MonoBehaviour
     public TMP_Text peekLabel;
     public TMP_Text skipLabel;
     public TMP_Text shieldLabel;
+    public TMP_Text bigHandLabel;
+
+    public const int MaxHand = 7;
 
     bool expanded = false;
 
@@ -56,6 +60,7 @@ public class PowerUpManager : MonoBehaviour
     public void UseExtraDraw()
     {
         if (!Ready("pu_draw")) return;
+        if (GameManager.Instance.DrawPileCount == 0) { UIManager.Instance.UpdateStatus("The draw pile is empty — no cards to draw."); return; }
         ShopInventory.UseConsumable("pu_draw");
         Player human = GameManager.Instance.players[0];
         GameManager.Instance.DrawCard(human);
@@ -68,11 +73,15 @@ public class PowerUpManager : MonoBehaviour
     public void UseReroll()
     {
         if (!Ready("pu_reroll")) return;
-        ShopInventory.UseConsumable("pu_reroll");
         Player human = GameManager.Instance.players[0];
+        if (GameManager.Instance.DrawPileCount == 0) { UIManager.Instance.UpdateStatus("The draw pile is empty — nothing to reroll into."); return; }
+        ShopInventory.UseConsumable("pu_reroll");
+        // old cards go back to the bottom of the pile (they stay in the game), then draw a fresh hand
+        var old = new System.Collections.Generic.List<CardData>(human.hand.hand);
         human.hand.hand.Clear();
-        for (int i = 0; i < 5 && GameManager.Instance.DrawPileCount > 0; i++)
+        for (int i = 0; i < human.hand.maxHandSize && GameManager.Instance.DrawPileCount > 0; i++)
             GameManager.Instance.DrawCard(human);
+        GameManager.Instance.ReturnToDrawPile(old);
         HandUIManager.Instance.RefreshHand();
         UIManager.Instance.UpdateStatus("Hand Reroll! Fresh cards.");
         RefreshBar();
@@ -83,18 +92,25 @@ public class PowerUpManager : MonoBehaviour
     {
         if (!Ready("pu_peek")) return;
 
-        Player target = null;
+        // a random opponent who's still in
         var players = GameManager.Instance.players;
+        var alive = new System.Collections.Generic.List<int>();
         for (int i = 1; i < players.Count; i++)
-            if (!players[i].isEliminated) { target = players[i]; break; }
+            if (!players[i].isEliminated) alive.Add(i);
 
-        if (target == null) { UIManager.Instance.UpdateStatus("No opponents left to peek at."); return; }
+        if (alive.Count == 0) { UIManager.Instance.UpdateStatus("No opponents left to peek at."); return; }
+        int ti = alive[Random.Range(0, alive.Count)];
+        Player target = players[ti];
 
         ShopInventory.UseConsumable("pu_peek");
         string cards = "";
         foreach (CardData c in target.hand.hand)
             cards += (cards.Length > 0 ? ", " : "") + c.cardName;
-        UIManager.Instance.UpdateStatus("PEEK — " + target.playerName + "'s hand: " + cards);
+        if (cards.Length == 0) cards = "no cards!";
+        UIManager.Instance.UpdateStatus("PEEK! Look at " + target.playerName + "'s hand");
+        // show their hand in a bubble next to them, long enough to read
+        if (TableJuice.Instance != null) TableJuice.Instance.SayFor(ti, cards, 5f);
+        else UIManager.Instance.UpdateStatus(target.playerName + ": " + cards);
         RefreshBar();
         OnActivated();
     }
@@ -115,6 +131,23 @@ public class PowerUpManager : MonoBehaviour
         ShopInventory.UseConsumable("pu_shield");
         GameManager.Instance.players[0].shieldCharges++;
         UIManager.Instance.UpdateStatus("Letter Shield up — your next letter is blocked!");
+        RefreshBar();
+        OnActivated();
+    }
+
+    public void UseBigHand()
+    {
+        if (!Ready("pu_hand")) return;
+        Player human = GameManager.Instance.players[0];
+        if (human.hand.maxHandSize >= MaxHand)
+        {
+            UIManager.Instance.UpdateStatus("Your hand is already as big as it gets (" + MaxHand + " cards)!");
+            return;
+        }
+        ShopInventory.UseConsumable("pu_hand");
+        human.hand.maxHandSize++;
+        UIManager.Instance.UpdateStatus("Big Hand! You can hold " + human.hand.maxHandSize + " cards now — tap the draw pile.");
+        HandUIManager.Instance.RefreshHand();
         RefreshBar();
         OnActivated();
     }
@@ -156,6 +189,7 @@ public class PowerUpManager : MonoBehaviour
         SetLabel(peekLabel,   "PEEK",   "pu_peek");
         SetLabel(skipLabel,   "SKIP",   "pu_skip");
         SetLabel(shieldLabel, "SHIELD", "pu_shield");
+        SetLabel(bigHandLabel, "BIG HAND", "pu_hand");
     }
 
     void SetLabel(TMP_Text label, string name, string id)

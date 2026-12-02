@@ -162,6 +162,13 @@ public class GameManager : MonoBehaviour
     // Call this before EndTurn when a 1v1 trick is matched — the trick originator goes again
     public void SetRepeatTurn() { repeatCurrentTurn = true; }
 
+    /// <summary>Puts cards back at the bottom of the draw pile (Hand Reroll), so they stay in the game.</summary>
+    public void ReturnToDrawPile(List<CardData> cards)
+    {
+        drawPile.AddRange(cards);
+        if (DrawPileUI.Instance != null) DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+    }
+
     public void DrawCard(Player player)
     {
         if (drawPile.Count == 0) return;

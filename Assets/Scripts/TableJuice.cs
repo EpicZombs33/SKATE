@@ -145,9 +145,10 @@ public class TableJuice : MonoBehaviour
     }
 
     // ── speech bubbles ───────────────────────────────────────────
-    public void Say(int playerIndex, string line) => Enqueue(SayRoutine(playerIndex, line));
+    public void Say(int playerIndex, string line) => Enqueue(SayRoutine(playerIndex, line, 1.8f));
+    public void SayFor(int playerIndex, string line, float hold) => Enqueue(SayRoutine(playerIndex, line, hold));
 
-    IEnumerator SayRoutine(int i, string line)
+    IEnumerator SayRoutine(int i, string line, float hold)
     {
         if (thinking.TryGetValue(i, out var th) && th != null) { Destroy(th); thinking.Remove(i); }
         if (bubbles.TryGetValue(i, out var old) && old != null) Destroy(old);
@@ -158,7 +159,7 @@ public class TableJuice : MonoBehaviour
 
         // pop in, hold, fade out
         yield return Scale(rt, 0f, 1f, 0.12f);
-        float t = 0; while (t < 1.8f && go != null) { t += Time.unscaledDeltaTime; yield return null; }
+        float t = 0; while (t < hold && go != null) { t += Time.unscaledDeltaTime; yield return null; }
         yield return Fade(go, 0.25f);
         if (go != null) Destroy(go);
     }

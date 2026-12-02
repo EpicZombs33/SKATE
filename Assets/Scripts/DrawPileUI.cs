@@ -58,7 +58,7 @@ public class DrawPileUI : MonoBehaviour
         Player human = GameManager.Instance.players[0];
         if (GameManager.Instance.GetCurrentPlayer() != human) return;
 
-        if (human.hand.hand.Count >= 5)
+        if (human.hand.hand.Count >= human.hand.maxHandSize)
         {
             UIManager.Instance.UpdateStatus("Your hand is already full! Click End Turn.");
             return;
@@ -68,7 +68,7 @@ public class DrawPileUI : MonoBehaviour
         SoundManager.Instance?.PlayCardDraw();
         HandUIManager.Instance.RefreshHand();
 
-        int stillNeeded = Mathf.Max(0, 5 - human.hand.hand.Count);
+        int stillNeeded = Mathf.Max(0, human.hand.maxHandSize - human.hand.hand.Count);
         if (stillNeeded > 0 && GameManager.Instance.DrawPileCount > 0)
             UIManager.Instance.UpdateStatus("Drew a card! Draw " + stillNeeded + " more, then click End Turn.");
         else
