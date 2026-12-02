@@ -185,8 +185,23 @@ public class PowerUpManager : MonoBehaviour
     }
 
     // ── Shared hook after any power-up activates ─────────────────
+    static string PopLabel(string id)
+    {
+        switch (id)
+        {
+            case "pu_draw":   return "EXTRA DRAW!";
+            case "pu_reroll": return "HAND REROLL!";
+            case "pu_peek":   return "PEEK!";
+            case "pu_skip":   return "SKIP TURN!";
+            case "pu_shield": return "SHIELD UP!";
+            case "pu_hand":   return "BIG HAND!";
+        }
+        return "POWER-UP!";
+    }
+
     void OnActivated()
     {
+        if (pendingId != null && TableJuice.Instance != null) TableJuice.Instance.PowerUpPop(0, pendingId, PopLabel(pendingId));
         if (pendingId != null) { usedThisGame[pendingId] = Used(pendingId) + 1; pendingId = null; }
         usedThisTurn = true;
         RefreshBar();

@@ -118,7 +118,7 @@ public static class AIPowerUps
         s.used[id] = (s.used.TryGetValue(id, out int n) ? n : 0) + 1;
         var gm = GameManager.Instance;
         int idx = gm.players.IndexOf(ai);
-        TableJuice.Instance?.SayFor(idx, bubble, 1.6f);
+        TableJuice.Instance?.PowerUpPop(idx, id, bubble);
         UIManager.Instance?.UpdateStatus(ai.playerName + " " + status);
         if (AIHandUI.Instance != null) AIHandUI.Instance.RefreshAIHands();
         SoundManager.Instance?.PlayButtonClick();

@@ -12,6 +12,7 @@ public class SettingsUI : MonoBehaviour
     public TMP_Text   musicValueLabel;
     public TMP_Text   sfxValueLabel;
     public TMP_Text   resetLabel;
+    public TMP_Text   replayLabel;   // REPLAY TUTORIAL button text (Tools > Settings - Replay Tutorial Button)
 
     [Header("Pixel Style (optional — set by Tools > Restyle Settings)")]
     public UnityEngine.UI.Image[] musicBars;   // 10 volume bars
@@ -65,6 +66,17 @@ public class SettingsUI : MonoBehaviour
     }
 
     string Pct(float v) => Mathf.RoundToInt(Mathf.Clamp01(v) * 100f) + "%";
+
+    // ── Replay the first-game tutorial (and the one-time tips) next game ──
+    public void OnReplayTutorialClicked()
+    {
+        TutorialManager.ResetTutorial();
+        if (replayLabel != null)
+        {
+            replayLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            replayLabel.text = "TUTORIAL ON";
+        }
+    }
 
     // ── Reset progress (two-tap confirm) ──────────────────────────
     public void OnResetClicked()

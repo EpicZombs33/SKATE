@@ -9,8 +9,8 @@ using TMPro;
 
 /// <summary>
 /// Tools > Restyle How To Play
-/// Replaces the long text with 6 tabbed pages (Goal, Your Turn, Tricks, Obstacles,
-/// Recovery, Specials) using the real card art. The old scroll text is hidden, not deleted.
+/// Replaces the long text with 7 tabbed pages (Goal, Your Turn, Tricks, Obstacles,
+/// Recovery, Specials, Power-Ups) using the real card art. The old scroll text is hidden, not deleted.
 /// All positions are measured from the middle of the screen so it stays centered.
 /// Recorded with Undo (Ctrl+Z).
 /// </summary>
@@ -61,10 +61,10 @@ public static class HowToPlayRestyle
         if (tabsComp == null) tabsComp = Undo.AddComponent<HowToPlayTabs>(panel);
         Undo.RecordObject(tabsComp, "Tabs");
 
-        string[] names = { "GOAL", "YOUR TURN", "TRICKS", "OBSTACLES", "RECOVERY", "SPECIALS" };
-        var tabs = new Button[6];
-        var pages = new GameObject[6];
-        for (int i = 0; i < 6; i++)
+        string[] names = { "GOAL", "YOUR TURN", "TRICKS", "OBSTACLES", "RECOVERY", "SPECIALS", "POWER-UPS" };
+        var tabs = new Button[names.Length];
+        var pages = new GameObject[names.Length];
+        for (int i = 0; i < names.Length; i++)
         {
             // tab: 46 x 11 px, left column (x from 14 to 60 px on a 240 px screen)
             GameObject tb = New("Tab" + i, body.transform, true);
@@ -91,10 +91,10 @@ public static class HowToPlayRestyle
         for (int k = 0; k < 5; k++) Pic(pages[0], "letter_" + L[k], 7 + k * 30, 50, 27, 17);
 
         Header(pages[1], "YOUR TURN", "Three steps, every turn.");
-        Body(pages[1], "<b><color=#F2C232>1</color></b>  Drag a card onto the discard pile to play it, or tap <b>TAKE LETTER</b>.\n\n<b><color=#F2C232>2</color></b>  If a trick is active, match it (or play a Wildcard). Otherwise take a letter.\n\n<b><color=#F2C232>3</color></b>  Draw back up to 5 cards, then press <b>END TURN</b>.", 8, 20, 144, 56);
+        Body(pages[1], "<b><color=#F2C232>1</color></b>  Drag a card onto the discard pile to play it, or tap <b>TAKE LETTER</b>.\n\n<b><color=#F2C232>2</color></b>  If a trick is active, match it (or play a Wildcard). Otherwise take a letter.\n\n<b><color=#F2C232>3</color></b>  Tap the draw pile to fill your hand back up, then press <b>END TURN</b>.", 8, 20, 144, 56);
 
         Header(pages[2], "TRICKS", "Ollie, Kickflip, grinds and more.");
-        Body(pages[2], "Play a trick and the next players must play the <b>SAME</b> trick or take a letter.\n\n<b><color=#F2C232>Wildcard</color></b>: matches ANY trick, and any trick matches it.", 8, 20, 144, 56);
+        Body(pages[2], "Play a trick and the next players must play the <b>SAME</b> trick or take a letter.\n\n<b><color=#F2C232>Wildcard</color></b>: matches ANY trick, and any trick matches it.\n\nDraw pile empty? The discard pile gets shuffled back in.", 8, 20, 144, 56);
 
         Header(pages[3], "OBSTACLES", "Play one on the next player. Each hits differently.");
         Side(pages[3], "Police",         "Police",          "Blocked. Counter: Break the Law", 8, 18);
@@ -116,6 +116,15 @@ public static class HowToPlayRestyle
         Stack(pages[5], "BreaktheLaw", "Break the Law", "Beat a Police block",      43, 24, 37, 14);
         Stack(pages[5], "Recover3",    "Recover 3",     "Remove 3 letters",         81, 24, 37, 14);
         Stack(pages[5], "Swap",        "Swap",          "Trade hands with a random opponent", 119, 24, 37, 14);
+
+        Header(pages[6], "POWER-UPS", "Buy them in the Shop. Use 1 per turn from the POWER-UPS button.");
+        const string PU = "Assets/Resources/ShopPreviews/";
+        StackAt(pages[6], PU + "pu_draw.png",   "Extra Draw",    "Draw 1 bonus card",         5, 18);
+        StackAt(pages[6], PU + "pu_reroll.png", "Hand Reroll",   "Fresh hand (2 per game)",   55, 18);
+        StackAt(pages[6], PU + "pu_peek.png",   "Peek",          "See a rival's hand",        105, 18);
+        StackAt(pages[6], PU + "pu_skip.png",   "Skip Turn",     "Skip next player (2/game)", 5, 48);
+        StackAt(pages[6], PU + "pu_shield.png", "Letter Shield", "Block a letter (2/game)",   55, 48);
+        StackAt(pages[6], PU + "pu_hand.png",   "Big Hand",      "Hold 6 cards (1/game)",     105, 48);
 
         // CLOSE above the rim
         Transform close = panel.transform.Find("HtpCloseButton");
@@ -158,6 +167,17 @@ public static class HowToPlayRestyle
         Text(page.transform, name + "Name", name, TextAlignmentOptions.Top, Color.white, 34, 34, x, y + 18, w, 5, 0, false, true);
         Text(page.transform, name + "Desc", desc, TextAlignmentOptions.Top, Soft, 28, 28, x, y + 23, w, descH, 0, false, true);
     }
+    // like Stack, but the art comes from a full asset path (power-up shop art)
+    static void StackAt(GameObject page, string path, string name, string desc, float x, float y, float w = 50, float descH = 6)
+    {
+        Sprite s = Import(path);
+        GameObject g = New(name.Replace(" ", "") + "Art", page.transform, true);
+        var img = g.GetComponent<Image>(); img.sprite = s; img.preserveAspect = true; img.raycastTarget = false;
+        In(g, x + (w - 28) / 2, y, 28, 17);
+        Text(page.transform, name + "Name", name, TextAlignmentOptions.Top, Color.white, 34, 34, x, y + 18, w, 5, 0, false, true);
+        Text(page.transform, name + "Desc", desc, TextAlignmentOptions.Top, Soft, 28, 28, x, y + 23, w, descH, 0, false, true);
+    }
+
     static void Pic(GameObject page, string file, float x, float y, float w, float h)
     {
         Sprite s = Import(ART + file + ".png");

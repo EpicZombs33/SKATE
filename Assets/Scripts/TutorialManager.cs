@@ -45,8 +45,13 @@ public class TutorialManager : MonoBehaviour
 
     static void TrySpawn(Scene s)
     {
-        if (s.name != "Game" || Instance != null) return;
-        new GameObject("TutorialManager").AddComponent<TutorialManager>();
+        if (s.name != "Game") return;
+        // the last game's TutorialManager may not be cleaned up yet when the next game loads —
+        // only skip if there's already one in THIS game
+        if (Instance != null && Instance.gameObject.scene == s) return;
+        var go = new GameObject("TutorialManager");
+        SceneManager.MoveGameObjectToScene(go, s);   // lives and dies with this game
+        go.AddComponent<TutorialManager>();
     }
 
     // ── UI pieces ───────────────────────────────────────────────

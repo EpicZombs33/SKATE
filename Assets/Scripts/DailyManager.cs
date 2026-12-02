@@ -145,7 +145,7 @@ public class DailyManager : MonoBehaviour
         DailyUI.Instance?.Refresh();
 
         if (prog >= def.goal && PlayerPrefs.GetInt(PRE_CLAIMED + missionId, 0) == 0)
-            AchievementNotificationUI.Instance?.Show("Mission Ready!", def.title + " complete — claim your reward!");
+            AchievementToast.Show(def.title, "Complete — claim your reward!", 0, "MISSION READY!");
     }
 
     public int GetProgress(string missionId) =>

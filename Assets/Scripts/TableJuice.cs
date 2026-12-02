@@ -86,6 +86,7 @@ public class TableJuice : MonoBehaviour
         }
         PulseOnE();
         HighlightTurn(gm);
+        UpdateShieldBadges(gm);
     }
 
     // ── whose turn ───────────────────────────────────────────────
@@ -145,6 +146,83 @@ public class TableJuice : MonoBehaviour
     }
 
     // ── speech bubbles ───────────────────────────────────────────
+    // ── power-up used: its shop card pops up over the player's seat, then shrinks into their ring ──
+    public void PowerUpPop(int playerIndex, string id, string label)
+    {
+        StartCoroutine(PowerUpPopRoutine(playerIndex, id, label));
+    }
+
+    IEnumerator PowerUpPopRoutine(int i, string id, string label)
+    {
+        RectTransform ring = AvatarOf(i);
+        if (ring == null) yield break;
+        Sprite art = Resources.Load<Sprite>("ShopPreviews/" + id);
+        Vector3 local = transform.InverseTransformPoint(ring.position);
+        // pop toward the middle of the screen so it never goes off an edge
+        Vector2 at = new Vector2(local.x * 0.75f, Mathf.Clamp(local.y + 150f, -260f, 260f));
+
+        var root = new GameObject("PowerUpPop", typeof(RectTransform));
+        root.transform.SetParent(transform, false);
+        var rrt = (RectTransform)root.transform; rrt.anchoredPosition = at; rrt.localPosition = new Vector3(at.x, at.y, 0);
+
+        // gold glow square behind the card (pixel tile), slowly spinning
+        var glow = new GameObject("Glow", typeof(RectTransform), typeof(Image));
+        glow.transform.SetParent(root.transform, false);
+        var gi = glow.GetComponent<Image>(); gi.sprite = tile; gi.type = Image.Type.Sliced; gi.pixelsPerUnitMultiplier = 0.125f;
+        gi.color = new Color(1f, 0.78f, 0.2f, 0.55f); gi.raycastTarget = false;
+        ((RectTransform)glow.transform).sizeDelta = new Vector2(230, 230);
+
+        var card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+        card.transform.SetParent(root.transform, false);
+        var ci = card.GetComponent<Image>(); ci.sprite = art; ci.preserveAspect = true; ci.raycastTarget = false;
+        if (art == null) ci.color = new Color(0.23f, 0.24f, 0.32f);
+        ((RectTransform)card.transform).sizeDelta = new Vector2(150, 210);
+
+        var txt = MakeText(root.transform, label, 40, new Color(1f, 0.8f, 0.16f));
+        txt.outlineWidth = 0.25f; txt.outlineColor = new Color32(20, 20, 30, 255);
+        var trt = txt.rectTransform; trt.sizeDelta = new Vector2(520, 60); trt.anchoredPosition = new Vector2(0, -140);
+
+        // pop in (overshoot), hold, then shrink into the ring
+        float t = 0f;
+        while (t < 0.22f) { t += Time.unscaledDeltaTime; float k = Mathf.Clamp01(t / 0.22f);
+            rrt.localScale = Vector3.one * (k < 0.7f ? Mathf.Lerp(0.2f, 1.2f, k / 0.7f) : Mathf.Lerp(1.2f, 1f, (k - 0.7f) / 0.3f));
+            glow.transform.Rotate(0, 0, 90f * Time.unscaledDeltaTime); yield return null; }
+        t = 0f;
+        while (t < 1.0f) { t += Time.unscaledDeltaTime; glow.transform.Rotate(0, 0, 90f * Time.unscaledDeltaTime); yield return null; }
+        Vector3 start = rrt.localPosition, end = transform.InverseTransformPoint(ring.position);
+        t = 0f;
+        while (t < 0.3f && root != null) { t += Time.unscaledDeltaTime; float k = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 0.3f));
+            rrt.localPosition = Vector3.Lerp(start, end, k); rrt.localScale = Vector3.one * Mathf.Lerp(1f, 0.15f, k);
+            txt.alpha = 1f - k; yield return null; }
+        if (root != null) Destroy(root);
+    }
+
+    // ── shield badge on the ring while a Letter Shield is up ──
+    readonly Dictionary<int, GameObject> shieldBadges = new Dictionary<int, GameObject>();
+    void UpdateShieldBadges(GameManager gm)
+    {
+        for (int i = 0; i < gm.players.Count; i++)
+        {
+            bool on = gm.players[i].shieldCharges > 0 && !gm.players[i].isEliminated;
+            shieldBadges.TryGetValue(i, out var b);
+            if (on && b == null)
+            {
+                RectTransform ring = AvatarOf(i);
+                if (ring == null) continue;
+                b = new GameObject("ShieldBadge", typeof(RectTransform), typeof(Image));
+                b.transform.SetParent(ring, false);
+                var img = b.GetComponent<Image>(); img.sprite = Resources.Load<Sprite>("ShopPreviews/pu_shield");
+                img.preserveAspect = true; img.raycastTarget = false;
+                var rt = (RectTransform)b.transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);                     // top-left of the ring
+                rt.sizeDelta = new Vector2(60, 84); rt.anchoredPosition = new Vector2(10, -16);
+                shieldBadges[i] = b;
+            }
+            else if (!on && b != null) { Destroy(b); shieldBadges.Remove(i); }
+            if (b != null) b.transform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(Time.unscaledTime * 4f));   // gentle pulse
+        }
+    }
+
     public void Say(int playerIndex, string line) => Enqueue(SayRoutine(playerIndex, line, 1.8f));
     public void SayFor(int playerIndex, string line, float hold) => Enqueue(SayRoutine(playerIndex, line, hold));
 

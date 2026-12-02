@@ -418,8 +418,28 @@ public class AchievementManager : MonoBehaviour
 
         Debug.Log("Achievement Unlocked: " + def.title);
 
-        if (AchievementNotificationUI.Instance != null)
-            AchievementNotificationUI.Instance.Show(def.title, def.desc);
+        // small token reward (kept low on purpose so it never replaces buying tokens)
+        int reward = RewardFor(id);
+        if (reward > 0) Economy.Add(reward);
+
+        AchievementToast.Show(def.title, def.desc, reward);
+    }
+
+    // Tokens for each achievement: easy 5, medium 10, hard 25 (about 490 total for all of them).
+    static readonly HashSet<string> HardOnes = new HashSet<string> {
+        "skate_legend", "hall_of_fame", "ghost_mode", "impossible_dream", "the_grind",
+        "win_impossible", "dedicated", "daily_streak_7" };
+    static readonly HashSet<string> MediumOnes = new HashSet<string> {
+        "hat_trick", "untouchable", "just_barely", "comeback_kid", "speed_skater", "last_resort",
+        "never_blocked", "jack_of_all_tricks", "the_impossible", "trick_master", "copycat", "blocker",
+        "the_enforcer", "recovery_pro", "close_call", "never_give_up", "smooth_criminal", "safe_keeper",
+        "veteran", "powerup_10", "win_hard", "missions_5", "wildcard_3", "swap_3" };
+
+    public static int RewardFor(string id)
+    {
+        if (HardOnes.Contains(id)) return 25;
+        if (MediumOnes.Contains(id)) return 10;
+        return 5;
     }
 
     // ── Debug reset ───────────────────────────────────────────────

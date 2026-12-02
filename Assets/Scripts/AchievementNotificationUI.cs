@@ -46,11 +46,10 @@ public class AchievementNotificationUI : MonoBehaviour
             canvasGroup.alpha = 0f;
     }
 
+    // The new pop-up (AchievementToast) handles everything now — this old panel just passes it on.
     public void Show(string achievementName, string description)
     {
-        queue.Enqueue((achievementName, description));
-        if (!isShowing)
-            StartCoroutine(ShowNext());
+        AchievementToast.Show(achievementName, description, 0);
     }
 
     IEnumerator ShowNext()

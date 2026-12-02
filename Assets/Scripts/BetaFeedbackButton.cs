@@ -19,6 +19,7 @@ public class BetaFeedbackButton : MonoBehaviour
     public const bool ShowButton = true;                      // false for the public launch
     public const string Email = "Durfeesgaming@gmail.com";
     public const string FormUrl = "";                         // optional Google Form link
+    public const bool FloatingButton = false;                 // old code-made button (replaced by the scene button)
 
     static BetaFeedbackButton instance;
     RectTransform safe, button;
@@ -49,10 +50,15 @@ public class BetaFeedbackButton : MonoBehaviour
         safe = new GameObject("Safe", typeof(RectTransform)).GetComponent<RectTransform>();
         safe.SetParent(transform, false);
 
-        button = MakeButton(safe, "FEEDBACK", new Color(0.23f, 0.24f, 0.31f), Open);   // same slate as the settings tile
+        // The FEEDBACK button now lives in each scene (Tools > Feedback Button - Add To This Scene),
+        // so it shows from the very first frame like the other buttons. This object still sends
+        // the email (OpenFeedback) and holds the +1000 DEV button in Development Builds.
+        if (FloatingButton)
+            button = MakeButton(safe, "FEEDBACK", new Color(0.23f, 0.24f, 0.31f), Open);
         ApplySafeArea();
+        HideForNewScreen();
         Place(SceneManager.GetActiveScene());
-        SceneManager.sceneLoaded += (s, m) => { Place(s); StyleFont(); };
+        SceneManager.sceneLoaded += (s, m) => { HideForNewScreen(); Place(s); StyleFont(); };
         StyleFont();
     }
 
@@ -65,9 +71,66 @@ public class BetaFeedbackButton : MonoBehaviour
     }
 
     // Main menu: sit just to the right of the "?" button, centered on it.
+    float coverCheck; bool helpCovered;
+
+    // Is something (How to Play, Settings, Shop...) drawn on top of the "?" button?
+    bool HelpCovered()
+    {
+        var es = UnityEngine.EventSystems.EventSystem.current;
+        if (es == null) return false;
+        var c = new Vector3[4]; helpButton.GetWorldCorners(c);
+        Canvas hc = helpButton.GetComponentInParent<Canvas>();
+        Camera cam = (hc != null && hc.renderMode != RenderMode.ScreenSpaceOverlay) ? hc.worldCamera : null;
+        var data = new UnityEngine.EventSystems.PointerEventData(es) { position = RectTransformUtility.WorldToScreenPoint(cam, (c[0] + c[2]) / 2f) };
+        var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+        es.RaycastAll(data, hits);
+        foreach (var h in hits)
+        {
+            if (h.gameObject == null || h.gameObject.transform.IsChildOf(transform)) continue;   // ignore FEEDBACK itself
+            return !h.gameObject.transform.IsChildOf(helpButton);                              // first thing hit isn't "?"
+        }
+        return false;
+    }
+
+    int hideFrames;
+
+    // a new screen just loaded: stay hidden until it's in its final spot (no snapping)
+    void HideForNewScreen()
+    {
+        hideFrames = 3;
+        if (button != null) button.gameObject.SetActive(false);
+    }
+
     void LateUpdate()
     {
-        if (helpButton == null || !helpButton.gameObject.activeInHierarchy) return;
+        if (button == null) return;
+        bool waiting = hideFrames > 0;
+        if (waiting) hideFrames--;
+
+        // In a game: hide while paused (pause menu, pop-ups) and on the results screen.
+        if (SceneManager.GetActiveScene().name == "Game")
+        {
+            var gm = GameManager.Instance;
+            bool hide = waiting || Time.timeScale == 0f || (gm != null && gm.gameOver);
+            if (button.gameObject.activeSelf == hide) button.gameObject.SetActive(!hide);
+            return;
+        }
+
+        if (helpButton == null || !helpButton.gameObject.activeInHierarchy)
+        {
+            if (button.gameObject.activeSelf == waiting) button.gameObject.SetActive(!waiting);
+            return;
+        }
+        // Main menu: hide while a panel (Shop, How to Play, Settings...) covers the "?" button.
+        PositionNextToHelp();          // placed first, then shown — so it never snaps
+        helpCovered = HelpCovered();   // every frame, so it hides/shows the same moment a panel opens/closes
+        bool hideMenu = waiting || helpCovered;
+        if (button.gameObject.activeSelf == hideMenu) button.gameObject.SetActive(!hideMenu);
+    }
+
+    // Main menu: sit just to the right of the "?" button, same height, centered on it.
+    void PositionNextToHelp()
+    {
         var c = new Vector3[4];
         helpButton.GetWorldCorners(c);                   // 0 bottom-left, 2 top-right
         Canvas hc = helpButton.GetComponentInParent<Canvas>();
@@ -116,7 +179,10 @@ public class BetaFeedbackButton : MonoBehaviour
         button.anchoredPosition = game ? new Vector2(16, -152) : new Vector2(16, 16);
     }
 
-    void Open()
+    void Open() => OpenFeedback();
+
+    /// <summary>Opens the email app (or the Google Form) with the version and phone filled in.</summary>
+    public static void OpenFeedback()
     {
         if (!string.IsNullOrEmpty(FormUrl)) { Application.OpenURL(FormUrl); return; }
         string subject = "SKATE Beta Feedback (v" + Application.version + ")";
@@ -208,6 +274,7 @@ public class BetaFeedbackButton : MonoBehaviour
 
     void StyleFont()
     {
+        if (button == null) { CopyGameFont(gameObject); return; }
         CopyGameFont(gameObject);
         CopyTileArt(gameObject);
     }
