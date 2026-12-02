@@ -14,6 +14,9 @@ public class SettingsUI : MonoBehaviour
     public TMP_Text   resetLabel;
     public TMP_Text   replayLabel;   // REPLAY TUTORIAL button text (Tools > Settings - Replay Tutorial Button)
 
+    [Tooltip("Your public privacy policy link (the Google Doc 'Publish to the web' link). The PRIVACY button opens it.")]
+    public string privacyUrl = "";
+
     [Header("Pixel Style (optional — set by Tools > Restyle Settings)")]
     public UnityEngine.UI.Image[] musicBars;   // 10 volume bars
     public UnityEngine.UI.Image[] sfxBars;     // 10 volume bars
@@ -76,6 +79,13 @@ public class SettingsUI : MonoBehaviour
             replayLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             replayLabel.text = "TUTORIAL ON";
         }
+    }
+
+    // ── Open the privacy policy in the phone's browser (Google requires a link inside the app) ──
+    public void OnPrivacyClicked()
+    {
+        if (string.IsNullOrEmpty(privacyUrl)) { Debug.LogWarning("Settings: Privacy Url is empty — paste it on SettingsUI in the Inspector."); return; }
+        Application.OpenURL(privacyUrl);
     }
 
     // ── Reset progress (two-tap confirm) ──────────────────────────
