@@ -11,9 +11,12 @@ using TMPro;
 ///   1 Welcome (spotlight your seat, tap to continue)
 ///   2 Hold a card to see it bigger (spotlight hand, pixel hand pointer) — moves on when you hold one
 ///   3 Drag a card onto the discard pile (spotlight hand + discard, ghost card slides over) — moves on when you play
-///   4 Now they must match your trick (spotlight the AI seats, tap to continue)
-///   5 Match it or take a letter (spotlight hand + TAKE LETTER) — the first time someone sets you a trick
-///   6 You're ready! (tap to finish)
+///   4 Tap the draw pile to draw back up to 5 (spotlight draw pile) — moves on when your hand is full
+///   5 Tap END TURN (spotlight End Turn) — moves on when your turn ends
+///   6 Now they must match your trick (spotlight the AI seats, tap to continue)
+///   7 Match it or take a letter (spotlight hand + TAKE LETTER) — the first time someone sets you a trick
+///   8 You're ready! (tap to finish)
+/// Tips never show in the same game as the tutorial, and at least 20 seconds apart.
 /// ONE-TIME TIPS (any game, each shows once ever): Police card, first letter, ON E, power-ups.
 ///
 /// TutorialManager.ResetTutorial() shows everything again (DELETE DATA in Settings also resets it).
@@ -62,6 +65,8 @@ public class TutorialManager : MonoBehaviour
     int handCountAtStep, lettersAtStep;
     bool previewSeen;
     string currentTip;                  // one-time tip on screen (null = none)
+    bool tutorialThisGame;              // tutorial ran this game -> no tips until next game
+    float lastTipTime = -999f;
     readonly List<RectTransform> targets = new List<RectTransform>();
     RectTransform ghostFrom, ghostTo;
 
@@ -71,6 +76,7 @@ public class TutorialManager : MonoBehaviour
     {
         Instance = this;
         step = TutorialActive ? 0 : 99;
+        tutorialThisGame = step == 0;
         Build();
         Hide();
     }
@@ -188,16 +194,33 @@ public class TutorialManager : MonoBehaviour
                         StartGhost(HandRect(), Discard());
                     }
                     break;
-                case 3:   // they must match
-                    if (!animating)
+                case 3:   // draw back up to 5
+                    if (yourTurn && !animating && handReady)
+                    {
+                        if (you.hand.hand.Count >= 5 || gm.DrawPileCount == 0) { step = 4; break; }
+                        Show("TAP THE DRAW PILE TO DRAW A CARD", "Draw back up to 5 cards before you end your turn", false,
+                             new[] { DrawPile() }, DrawPile());
+                    }
+                    else if (!yourTurn) step = 5;                 // turn already over
+                    break;
+                case 4:   // end turn
+                    if (yourTurn && !animating)
+                    {
+                        var end = UIManager.Instance != null ? (RectTransform)UIManager.Instance.endTurnButton.transform : null;
+                        Show("NOW TAP END TURN", "That passes the turn to the next skater", false, new[] { end }, end);
+                    }
+                    else if (!yourTurn) step = 5;
+                    break;
+                case 5:   // they must match
+                    if (!yourTurn && !animating)
                     {
                         if (tm != null && tm.GetLastTrickPlayed() != null && tm.GetLastTrickOriginatorIndex() == 0)
                             Show("NOW THEY HAVE TO MATCH YOUR TRICK", "Can't match it? They take a letter!", true,
                                  new[] { Find("AI1Panel"), Find("AI2Panel"), Find("AI3Panel") }, null);
-                        else step = 4;   // you played something other than a trick — skip this one
+                        else step = 6;   // you played something other than a trick — skip this one
                     }
                     break;
-                case 4:   // match it or take a letter
+                case 6:   // match it or take a letter
                     if (yourTurn && !animating && handReady && tm != null && tm.GetLastTrickPlayed() != null &&
                         tm.GetLastTrickOriginatorIndex() != 0)
                     {
@@ -208,7 +231,7 @@ public class TutorialManager : MonoBehaviour
                              new[] { HandRect(), take }, HandRect());
                     }
                     break;
-                case 5:   // done
+                case 7:   // done
                     if (yourTurn && !animating)
                         Show("YOU'RE READY!", "Have fun! Tap FEEDBACK any time to tell me what you think.", true, new RectTransform[0], null);
                     break;
@@ -216,8 +239,8 @@ public class TutorialManager : MonoBehaviour
             return;
         }
 
-        // one-time tips (after the tutorial)
-        if (animating) return;
+        // one-time tips (not in the tutorial game, and spaced out)
+        if (tutorialThisGame || animating || Time.unscaledTime - lastTipTime < 20f) return;
         if (you.lettersObtained.Count >= 4 && !you.isEliminated && TryTip("one", "YOU'RE ON E!", "One more letter and you're out!", YouPlate())) return;
         if (you.lettersObtained.Count >= 1 && TryTip("letter", "YOU GOT A LETTER!", "Spell S-K-A-T-E and you're out", YouPlate())) return;
         if (!yourTurn || !handReady) return;
@@ -247,13 +270,19 @@ public class TutorialManager : MonoBehaviour
                 else if (HandCount(you) < handCountAtStep || gm.GetCurrentPlayer() != you)
                 {
                     Close();                                       // they played a card instead — they know how
-                    if (step == 2) step = 3;                      // so skip the "drag to play" step
+                    if (step == 2) step = 3;                      // so skip the "drag to play" step (go on to drawing)
                 }
                 break;
             case 2:
                 if (HandCount(you) < handCountAtStep || gm.GetCurrentPlayer() != you || gm.gameOver) Close();
                 break;
+            case 3:
+                if (you.hand.hand.Count >= 5 || gm.DrawPileCount == 0 || gm.GetCurrentPlayer() != you || gm.gameOver) Close();
+                break;
             case 4:
+                if (gm.GetCurrentPlayer() != you || gm.gameOver) Close();
+                break;
+            case 6:
                 if (HandCount(you) < handCountAtStep || you.lettersObtained.Count > lettersAtStep ||
                     gm.GetCurrentPlayer() != you || gm.gameOver) Close();
                 break;
@@ -281,6 +310,7 @@ public class TutorialManager : MonoBehaviour
         if (PlayerPrefs.GetInt(TipKey + id, 0) == 1) return false;
         PlayerPrefs.SetInt(TipKey + id, 1); PlayerPrefs.Save();
         currentTip = id;
+        lastTipTime = Time.unscaledTime;
         Show(title, sub + "  -  tap to close", false, new RectTransform[0], at);
         return true;
     }
@@ -299,7 +329,7 @@ public class TutorialManager : MonoBehaviour
         if (wasTip || step == 99) return;
 
         step++;
-        if (step > 5) FinishTutorial();
+        if (step > 7) FinishTutorial();
     }
 
     void FinishTutorial()
@@ -470,6 +500,7 @@ public class TutorialManager : MonoBehaviour
         return DiscardPileUI.Instance != null ? (RectTransform)DiscardPileUI.Instance.transform : null;
     }
 
+    RectTransform DrawPile() => DrawPileUI.Instance != null ? (RectTransform)DrawPileUI.Instance.transform : null;
     RectTransform Seat() => Find("PlayerSeat");
     RectTransform YouPlate() => Find("YouPlate");
 

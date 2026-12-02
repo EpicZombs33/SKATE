@@ -18,6 +18,13 @@ public class HandFanLayout : MonoBehaviour
 
     readonly List<RectTransform> order = new List<RectTransform>();   // the hand's real left-to-right order
 
+    /// <summary>HandUIManager calls this after the hand changes so the fan matches the hand's order.</summary>
+    public void SetOrder(List<RectTransform> cards)
+    {
+        order.Clear();
+        foreach (var c in cards) if (c != null) order.Add(c);
+    }
+
     void LateUpdate()
     {
         // keep a stable order: drop destroyed cards, add new ones at the end

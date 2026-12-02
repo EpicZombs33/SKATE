@@ -19,7 +19,7 @@ public class CardHoverEffect : MonoBehaviour,
     public float speed = 14f;
 
     RectTransform rt;
-    Vector3 baseScale = Vector3.one;
+    [HideInInspector] public Vector3 baseScale = Vector3.one;   // HandUIManager updates it when the highlight changes
     float   target = 1f;
     bool    hovering;
     bool    ready;

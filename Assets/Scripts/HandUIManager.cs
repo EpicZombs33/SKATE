@@ -120,10 +120,6 @@ public class HandUIManager : MonoBehaviour
             humanPlayer = GameManager.Instance.players[0];
         if (handPanel == null || cardPrefab == null) return;
 
-        foreach (GameObject obj in cardObjects)
-            if (obj != null) Destroy(obj);
-        cardObjects.Clear();
-
         TurnManager tm = GameManager.Instance.turnManager;
         CardData lastTrick = tm.GetLastTrickPlayed();
 
@@ -131,43 +127,90 @@ public class HandUIManager : MonoBehaviour
         bool myTurn = !GameManager.Instance.gameOver &&
                       GameManager.Instance.GetCurrentPlayer() == humanPlayer;
 
-        foreach (CardData card in humanPlayer.hand.hand)
-        {
-            GameObject cardObj = Instantiate(cardPrefab, handPanel);
-            CardDisplay display = cardObj.GetComponent<CardDisplay>();
-            if (display != null)
-            {
-                display.SetCard(card);
+        // Keep the card objects that are still in the hand (so the hand doesn't "blink"),
+        // remove the ones that left, and deal new ones in from the draw pile.
+        var unused = new List<GameObject>();
+        foreach (GameObject obj in cardObjects) if (obj != null) unused.Add(obj);
+        var next = new List<GameObject>();
 
-                // Highlight cards that can answer the active trick (incl. Wildcards)
-                if (lastTrick != null &&
-                    card.cardType == CardType.Trick &&
-                    TurnManager.TricksMatch(card.cardName, lastTrick.cardName))
+        var all = new List<CardData>(humanPlayer.hand.hand);
+        int regularCount = all.Count;
+        all.AddRange(humanPlayer.specialHand.hand);   // specials (dealt at game start) show after the regular hand
+
+        for (int i = 0; i < all.Count; i++)
+        {
+            CardData card = all[i];
+            GameObject cardObj = TakeExisting(unused, card);
+            bool isNew = cardObj == null;
+            if (isNew)
+            {
+                cardObj = Instantiate(cardPrefab, handPanel);
+                CardDisplay d = cardObj.GetComponent<CardDisplay>();
+                if (d != null) d.SetCard(card);
+                // Hover/press juice + drag-and-drop + hold-to-enlarge
+                cardObj.AddComponent<CardHoverEffect>();
+                cardObj.AddComponent<CardDragHandler>();
+                cardObj.AddComponent<CardLongPress>();
+                // start on the draw pile — the fan layout slides it into its spot
+                if (DrawPileUI.Instance != null)
                 {
-                    cardObj.transform.localScale = new Vector3(1.1f, 1.1f, 1f);
+                    var crt = (RectTransform)cardObj.transform;
+                    crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0.5f, 0.5f);   // same anchors the fan uses
+                    cardObj.transform.position = DrawPileUI.Instance.transform.position;
+                    cardObj.transform.localRotation = Quaternion.Euler(0, 0, 12f);
                 }
             }
 
-            // Hover/press juice + drag-and-drop + hold-to-enlarge + glow if usable.
-            cardObj.AddComponent<CardHoverEffect>();
-            cardObj.AddComponent<CardDragHandler>();
-            cardObj.AddComponent<CardLongPress>();
-            if (myTurn && IsCardUsable(card)) cardObj.AddComponent<CardGlow>();
-            cardObjects.Add(cardObj);
+            // Highlight cards that can answer the active trick (incl. Wildcards) — regular hand only
+            bool matches = i < regularCount && lastTrick != null &&
+                           card.cardType == CardType.Trick &&
+                           TurnManager.TricksMatch(card.cardName, lastTrick.cardName);
+            Vector3 scale = matches ? new Vector3(1.1f, 1.1f, 1f) : Vector3.one;
+            cardObj.transform.localScale = scale;
+            CardHoverEffect hover = cardObj.GetComponent<CardHoverEffect>();
+            if (hover != null) hover.baseScale = scale;
+
+            SetGlow(cardObj, myTurn && IsCardUsable(card));
+            next.Add(cardObj);
         }
 
-        // Special cards (dealt at game start) — shown after the regular hand, never refilled.
-        foreach (CardData card in humanPlayer.specialHand.hand)
-        {
-            GameObject cardObj = Instantiate(cardPrefab, handPanel);
-            CardDisplay display = cardObj.GetComponent<CardDisplay>();
-            if (display != null) display.SetCard(card);
+        // cards that are no longer in the hand (played, swapped away...)
+        foreach (GameObject obj in unused) if (obj != null) Destroy(obj);
+        cardObjects.Clear();
+        cardObjects.AddRange(next);
 
-            cardObj.AddComponent<CardHoverEffect>();
-            cardObj.AddComponent<CardDragHandler>();
-            cardObj.AddComponent<CardLongPress>();
-            if (myTurn && IsCardUsable(card)) cardObj.AddComponent<CardGlow>();
-            cardObjects.Add(cardObj);
+        // keep the fan in the same left-to-right order as the hand
+        var fan = handPanel.GetComponent<HandFanLayout>();
+        if (fan != null)
+        {
+            var order = new List<RectTransform>();
+            foreach (GameObject obj in next) order.Add((RectTransform)obj.transform);
+            fan.SetOrder(order);
+        }
+    }
+
+    // Finds (and claims) an existing card object showing this card. Works with duplicate cards.
+    static GameObject TakeExisting(List<GameObject> pool, CardData card)
+    {
+        for (int i = 0; i < pool.Count; i++)
+        {
+            GameObject o = pool[i];
+            CardDisplay d = o != null ? o.GetComponent<CardDisplay>() : null;
+            if (d != null && d.GetCardData() == card) { pool.RemoveAt(i); return o; }
+        }
+        return null;
+    }
+
+    // Turns the green "you can play this" glow on or off on a card that's already in the hand.
+    static void SetGlow(GameObject cardObj, bool on)
+    {
+        CardGlow glow = cardObj.GetComponent<CardGlow>();
+        if (on && glow == null) cardObj.AddComponent<CardGlow>();
+        if (!on && glow != null)
+        {
+            Destroy(glow);
+            Transform halo = cardObj.transform.Find("GlowHalo");
+            if (halo != null) Destroy(halo.gameObject);
         }
     }
 
