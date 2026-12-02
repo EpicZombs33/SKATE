@@ -50,6 +50,13 @@ public class AIPlayer : MonoBehaviour
 
         if (gameManager.gameOver) yield break;
 
+        // Hard / Impossible: the AI may use one power-up first (announced with a bubble)
+        if (AIPowerUps.TryUse(aiPlayer))
+        {
+            yield return new WaitForSeconds(1.0f);   // let you see it before it plays
+            if (gameManager.gameOver) yield break;
+        }
+
         // --- Blocked by obstacle ---
         if (turnManager.IsNextPlayerBlocked())
         {

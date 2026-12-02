@@ -193,6 +193,21 @@ public class GameManager : MonoBehaviour
         if (drawPile.Count == 0) ReshuffleDiscard();
     }
 
+    /// <summary>TEST ONLY (Tools > Test - Empty Draw Pile): moves all but 'leave' cards from the
+    /// draw pile onto the discard pile, so the reshuffle can be tested quickly.</summary>
+    public void DebugEmptyDrawPile(int leave = 3)
+    {
+        int move = Mathf.Max(0, drawPile.Count - leave);
+        for (int i = 0; i < move; i++)
+        {
+            discardPile.Insert(0, drawPile[drawPile.Count - 1]);   // under the current top card
+            drawPile.RemoveAt(drawPile.Count - 1);
+        }
+        if (DrawPileUI.Instance != null)    DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+        if (DiscardPileUI.Instance != null) DiscardPileUI.Instance.SetCount(discardPile.Count);
+        Debug.Log("TEST: draw pile now has " + drawPile.Count + " cards, discard pile has " + discardPile.Count + ".");
+    }
+
     // Draw pile ran out: shuffle the discard pile (all but its top card) into a new draw pile.
     void ReshuffleDiscard()
     {
@@ -205,6 +220,8 @@ public class GameManager : MonoBehaviour
         ShuffleDeck();
         if (DiscardPileUI.Instance != null) DiscardPileUI.Instance.SetCount(1);
         if (DrawPileUI.Instance != null)    DrawPileUI.Instance.UpdateDrawPile(drawPile.Count);
+        if (DrawPileUI.Instance != null && DiscardPileUI.Instance != null)
+            DrawPileUI.Instance.PlayReshuffle(DiscardPileUI.Instance.transform.position);
         Debug.Log("Draw pile was empty — reshuffled " + drawPile.Count + " cards from the discard pile.");
     }
 
@@ -226,6 +243,23 @@ public class GameManager : MonoBehaviour
 
     public void EndTurn()
     {
+        // An AI ending its turn draws back up to its hand size (you draw by tapping the pile).
+        Player ending = GetCurrentPlayer();
+        if (ending != null && ending.isAI && !ending.isEliminated && !gameOver)
+        {
+            int drawn = 0;
+            while (ending.hand.hand.Count < ending.hand.maxHandSize && drawPile.Count > 0)
+            {
+                DrawCard(ending);
+                drawn++;
+            }
+            if (drawn > 0 && DrawPileUI.Instance != null && AIHandUI.Instance != null)
+            {
+                Transform seat = AIHandUI.Instance.AreaOf(players.IndexOf(ending));
+                if (seat != null) DrawPileUI.Instance.PlayDealTo(seat.position, drawn);
+            }
+        }
+
         if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
         if (AIHandUI.Instance != null)        AIHandUI.Instance.RefreshAIHands();
 

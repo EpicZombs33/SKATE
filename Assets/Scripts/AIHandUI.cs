@@ -63,10 +63,18 @@ public class AIHandUI : MonoBehaviour
         if (players.Count > 3)
             RefreshPanel(players[3].hand.hand.Count, ai3CardArea, ai3Pool);
 
+        // the red bubble shows every card they hold (regular hand + special cards)
         if (countTexts != null)
             for (int i = 0; i < countTexts.Length; i++)
                 if (countTexts[i] != null && players.Count > i + 1)
-                    countTexts[i].text = players[i + 1].hand.hand.Count.ToString();
+                    countTexts[i].text = (players[i + 1].hand.hand.Count + players[i + 1].specialHand.hand.Count).ToString();
+    }
+
+    /// <summary>The fanned-card area for a player index (1-3), or null.</summary>
+    public Transform AreaOf(int playerIndex)
+    {
+        switch (playerIndex) { case 1: return ai1CardArea; case 2: return ai2CardArea; case 3: return ai3CardArea; }
+        return null;
     }
 
     void RefreshPanel(int cardCount, Transform area, List<GameObject> pool)

@@ -75,13 +75,8 @@ public class TurnManager : MonoBehaviour
 
         FeedbackManager.Instance?.CardPlayed();
 
-        // AI auto-refills its regular hand (human draws manually). Specials are NOT refilled.
-        if (player.isAI && card.cardType != CardType.Special)
-        {
-            gameManager.DrawCard(player);
-            if (usedRecoveryTrick)
-                gameManager.DrawCard(player);
-        }
+        // AIs draw back up at the END of their turn (GameManager.EndTurn), like you do,
+        // so their card count visibly drops when they play and refills when they draw.
 
         // A play can eliminate someone mid-turn (e.g. Gravel hands the next player a letter),
         // so check for a winner right now — a 1v1 ends the instant the opponent is out,

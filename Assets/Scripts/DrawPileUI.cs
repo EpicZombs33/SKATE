@@ -76,6 +76,128 @@ public class DrawPileUI : MonoBehaviour
     }
 
     /// <summary>
+    /// Reshuffle moment: card backs fly from the discard pile to the draw pile, with a
+    /// gold "RESHUFFLE!" popping over the deck. Called by GameManager when the pile runs out.
+    /// </summary>
+    public void PlayReshuffle(Vector3 fromWorld)
+    {
+        if (isActiveAndEnabled) StartCoroutine(ReshuffleRoutine(fromWorld));
+    }
+
+    System.Collections.IEnumerator ReshuffleRoutine(Vector3 fromWorld)
+    {
+        // don't cover a trick popup — wait until it's done
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying) yield return null;
+
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) yield break;
+        Transform layer = canvas.rootCanvas.transform;
+        ShopItem item = ShopInventory.GetEquipped(ShopCategory.CardBack);
+        Sprite back = item != null ? Resources.Load<Sprite>("ShopPreviews/" + item.id) : null;
+        RectTransform pileRt = topCard != null ? topCard.GetComponent<RectTransform>() : (RectTransform)transform;
+        Vector2 size = pileRt.rect.size;
+        float scale = pileRt.lossyScale.x / Mathf.Max(0.0001f, layer.lossyScale.x);
+        Vector3 toWorld = pileRt.position;
+
+        // gold RESHUFFLE! over the deck
+        Transform lbl = transform.parent != null ? transform.parent.Find("PlayZoneLabel") : null;
+        var src = lbl != null ? lbl.GetComponent<TMPro.TMP_Text>() : null;
+        var txtGo = new GameObject("ReshuffleText", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+        txtGo.transform.SetParent(layer, false);
+        var txt = txtGo.GetComponent<TMPro.TextMeshProUGUI>();
+        if (src != null) txt.font = src.font;
+        txt.text = "RESHUFFLE!"; txt.fontSize = 44; txt.color = new Color(1f, 0.8f, 0.16f);
+        txt.alignment = TMPro.TextAlignmentOptions.Center; txt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        txt.raycastTarget = false; txt.outlineWidth = 0.2f; txt.outlineColor = new Color32(20, 20, 30, 255);
+        var trt = (RectTransform)txtGo.transform; trt.sizeDelta = new Vector2(500, 70);
+        trt.position = toWorld;
+
+        // 6 card backs fly over, one after another
+        const int n = 6; const float fly = 0.35f, gap = 0.08f;
+        var cards = new RectTransform[n];
+        for (int i = 0; i < n; i++)
+        {
+            var go = new GameObject("ReshuffleCard", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(layer, false);
+            var img = go.GetComponent<UnityEngine.UI.Image>(); img.sprite = back; img.preserveAspect = true; img.raycastTarget = false;
+            if (back == null) img.color = new Color(0.23f, 0.24f, 0.32f);
+            var rt = (RectTransform)go.transform; rt.sizeDelta = size; rt.localScale = Vector3.one * scale;
+            rt.position = fromWorld; go.SetActive(false);
+            cards[i] = rt;
+        }
+        trt.SetAsLastSibling();
+        float total = fly + gap * (n - 1) + 0.5f, t = 0f;
+        while (t < total)
+        {
+            t += Time.unscaledDeltaTime;
+            for (int i = 0; i < n; i++)
+            {
+                float k = Mathf.Clamp01((t - i * gap) / fly);
+                if (k <= 0f) continue;
+                if (cards[i] == null) continue;
+                cards[i].gameObject.SetActive(k < 1f);
+                float e = k * k * (3f - 2f * k);
+                Vector3 p = Vector3.Lerp(fromWorld, toWorld, e);
+                p += Vector3.up * Mathf.Sin(e * Mathf.PI) * size.y * 0.4f * cards[i].lossyScale.y;   // little arc
+                cards[i].position = p;
+                cards[i].localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-20f, 0f, e));
+            }
+            float pop = Mathf.Clamp01(t / 0.15f);
+            trt.localScale = Vector3.one * Mathf.Lerp(1.6f, 1f, pop);
+            txt.alpha = t > total - 0.3f ? Mathf.Clamp01((total - t) / 0.3f) : 1f;
+            yield return null;
+        }
+        foreach (var c in cards) if (c != null) Destroy(c.gameObject);
+        Destroy(txtGo);
+    }
+
+    /// <summary>An AI drawing cards: card backs fly from the deck to their seat.</summary>
+    public void PlayDealTo(Vector3 toWorld, int count)
+    {
+        if (isActiveAndEnabled) StartCoroutine(DealRoutine(toWorld, Mathf.Clamp(count, 1, 3)));
+    }
+
+    System.Collections.IEnumerator DealRoutine(Vector3 toWorld, int n)
+    {
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying) yield return null;
+        Canvas canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) yield break;
+        Transform layer = canvas.rootCanvas.transform;
+        ShopItem item = ShopInventory.GetEquipped(ShopCategory.CardBack);
+        Sprite back = item != null ? Resources.Load<Sprite>("ShopPreviews/" + item.id) : null;
+        RectTransform pileRt = topCard != null ? topCard.GetComponent<RectTransform>() : (RectTransform)transform;
+        Vector2 size = pileRt.rect.size;
+        float scale = pileRt.lossyScale.x / Mathf.Max(0.0001f, layer.lossyScale.x);
+        Vector3 fromWorld = pileRt.position;
+        const float fly = 0.3f, gap = 0.12f;
+        for (int i = 0; i < n; i++)
+        {
+            var go = new GameObject("DealCard", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(layer, false);
+            var img = go.GetComponent<UnityEngine.UI.Image>(); img.sprite = back; img.preserveAspect = true; img.raycastTarget = false;
+            if (back == null) img.color = new Color(0.23f, 0.24f, 0.32f);
+            var rt = (RectTransform)go.transform; rt.sizeDelta = size; rt.position = fromWorld;
+            StartCoroutine(FlyOne(rt, fromWorld, toWorld, scale, fly));
+            yield return new WaitForSecondsRealtime(gap);
+        }
+    }
+
+    System.Collections.IEnumerator FlyOne(RectTransform rt, Vector3 from, Vector3 to, float scale, float time)
+    {
+        float t = 0f;
+        while (t < 1f && rt != null)
+        {
+            t += Time.unscaledDeltaTime / time;
+            float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+            rt.position = Vector3.Lerp(from, to, e);
+            rt.localScale = Vector3.one * scale * Mathf.Lerp(1f, 0.45f, e);   // shrinks into the little fan
+            rt.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0f, 25f, e));
+            yield return null;
+        }
+        if (rt != null) Destroy(rt.gameObject);
+    }
+
+    /// <summary>
     /// Call this after every DrawCard() call and once after SetupGame().
     /// </summary>
     public void UpdateDrawPile(int remaining)
@@ -83,6 +205,10 @@ public class DrawPileUI : MonoBehaviour
         // Update count label
         if (countText != null)
             countText.text = remaining.ToString();
+        // and the DRAW label under the pile: "DRAW 52"
+        Transform lbl = transform.parent != null ? transform.parent.Find("PlayZoneLabel") : null;
+        var lt = lbl != null ? lbl.GetComponent<TMPro.TMP_Text>() : null;
+        if (lt != null) { lt.textWrappingMode = TMPro.TextWrappingModes.NoWrap; lt.text = "DRAW  " + remaining; }
 
         // Hide the whole pile when it runs out
         if (topCard != null)

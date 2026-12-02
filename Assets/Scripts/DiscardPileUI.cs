@@ -108,6 +108,11 @@ public class DiscardPileUI : MonoBehaviour
 
     void UpdateStackLayers()
     {
+        // DISCARD label under the pile: "DISCARD 12"
+        Transform lbl = transform.parent != null ? transform.parent.Find("PlayZoneLabel") : null;
+        var lt = lbl != null ? lbl.GetComponent<TMPro.TMP_Text>() : null;
+        if (lt != null) { lt.textWrappingMode = TMPro.TextWrappingModes.NoWrap; lt.text = "DISCARD  " + discardCount; }
+
         if (stackLayers == null) return;
         for (int i = 0; i < stackLayers.Length; i++)
         {
