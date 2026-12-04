@@ -25,6 +25,7 @@ using TMPro;
 public class TutorialManager : MonoBehaviour
 {
     const string DoneKey = "skate_tutorial_done";
+    const string StepKey = "skate_tutorial_step";   // how far they got, so quitting doesn't restart it
     const string TipKey  = "skate_tip_";
 
     public static TutorialManager Instance;
@@ -32,6 +33,7 @@ public class TutorialManager : MonoBehaviour
     public static void ResetTutorial()
     {
         PlayerPrefs.DeleteKey(DoneKey);
+        PlayerPrefs.DeleteKey(StepKey);
         foreach (string id in new[] { "police", "letter", "one", "powerups" }) PlayerPrefs.DeleteKey(TipKey + id);
         PlayerPrefs.Save();
     }
@@ -80,8 +82,10 @@ public class TutorialManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        step = TutorialActive ? 0 : 99;
-        tutorialThisGame = step == 0;
+        // Pick up where they left off. Quitting a match used to throw the tutorial away and start
+        // it from step 1 the next game, because only finishing a match marked it done.
+        step = TutorialActive ? Mathf.Clamp(PlayerPrefs.GetInt(StepKey, 0), 0, 7) : 99;
+        tutorialThisGame = step < 99;
         Build();
         Hide();
     }
@@ -89,7 +93,17 @@ public class TutorialManager : MonoBehaviour
     void OnDestroy()
     {
         if (blocking) Time.timeScale = prevTimeScale;
+        SaveStep();                       // leaving the match keeps your place
         if (Instance == this) Instance = null;
+    }
+
+    void OnApplicationPause(bool paused) { if (paused) SaveStep(); }   // phone call, home button
+
+    void SaveStep()
+    {
+        if (step == 99) return;           // already finished — DoneKey covers it
+        PlayerPrefs.SetInt(StepKey, Mathf.Clamp(step, 0, 7));
+        PlayerPrefs.Save();
     }
 
     // ── build the overlay (own canvas, above the game, below the FEEDBACK button) ─────
@@ -342,7 +356,9 @@ public class TutorialManager : MonoBehaviour
     void FinishTutorial()
     {
         step = 99;
-        PlayerPrefs.SetInt(DoneKey, 1); PlayerPrefs.Save();
+        PlayerPrefs.SetInt(DoneKey, 1);
+        PlayerPrefs.DeleteKey(StepKey);
+        PlayerPrefs.Save();
     }
 
     void Hide()

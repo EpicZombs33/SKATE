@@ -45132,14 +45132,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'Design & Development
-
-    [Your Name]
-
-
-    Full Sail University
-
-    2026'
+  m_text: "Design & Development\n\n    Samantha Durfee\n    Durfee's Naptime Games\n\n   
+    Full Sail University\n    2026"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 0}
   m_sharedMaterial: {fileID: 0}
@@ -45192,7 +45186,7 @@ MonoBehaviour:
   m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
-  m_isRichText: 1
+  m_isRichText: 0
   m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 0

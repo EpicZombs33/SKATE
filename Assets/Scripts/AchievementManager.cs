@@ -137,7 +137,26 @@ public class AchievementManager : MonoBehaviour
     HashSet<string> trickTypesThisGame = new HashSet<string>();
     float gameStartTime;
 
-    void Awake() { Instance = this; }
+    void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);     // must survive into MainMenu — the shop and loot box unlock achievements too
+    }
+
+    /// <summary>
+    /// The scene copy of this lives in Game only, so on a fresh launch the main menu had no
+    /// AchievementManager at all and every menu-side unlock (loot box, shop) silently did nothing.
+    /// This makes one exist from startup; the Game scene's copy then destroys itself in Awake.
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (Instance != null) return;
+        var go = new GameObject("AchievementManager");
+        DontDestroyOnLoad(go);
+        go.AddComponent<AchievementManager>();
+    }
 
     // ── Lifecycle ─────────────────────────────────────────────────
 

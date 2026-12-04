@@ -71,13 +71,16 @@ public class HandUIManager : MonoBehaviour
         // Must answer an active trick (match it or take a letter) before ending the turn —
         // you can't skip a trick for free and dump it on the next player.
         CardData lastTrick = GameManager.Instance.turnManager.GetLastTrickPlayed();
-        if (lastTrick != null && !mainCardPlayedThisTurn)
+        if (lastTrick != null && !mainCardPlayedThisTurn && !letterTakenThisTurn)
         {
             SoundManager.Instance?.PlayCardDenied();
             UIManager.Instance.UpdateStatus(
                 "Match the " + lastTrick.cardName + " or take a letter before ending your turn!");
             return;
         }
+        // Taking the letter IS answering the trick. Without that exemption a player who couldn't
+        // match and had already taken their letter was stuck: End Turn refused here, and Take
+        // Letter was already greyed out, so the turn could never be finished.
 
         // Can't pass a free turn doing nothing — you must play a card (or take a letter).
         // Exception: if an obstacle is blocking you, passing is allowed.

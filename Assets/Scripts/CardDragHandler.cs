@@ -107,6 +107,15 @@ public class CardDragHandler : MonoBehaviour,
             return;
         }
 
+        // Near-miss rescue. OnDrop only fires when the FINGER is inside the zone, but the finger
+        // sits under the card and can't see it, so players aim the card and release just outside.
+        // If the card itself landed on (or close to) a zone, count it as played.
+        if (NearDropZone())
+        {
+            NotifyPlayed();
+            if (cardWasPlayed) return;
+        }
+
         // Not dropped on the discard pile (or the play was rejected) — snap back to hand
         transform.SetParent(originalParent, worldPositionStays: false);
         transform.SetSiblingIndex(originalIndex);
@@ -147,6 +156,32 @@ public class CardDragHandler : MonoBehaviour,
     }
 
     // ── Drag layer setup ──────────────────────────────────────────
+    /// <summary>True when the card's middle sits on a drop zone, or within a card's-width margin
+    /// of one. Gives the drop a forgiving target without making the zone look bigger.</summary>
+    bool NearDropZone()
+    {
+        Rect card = WorldRect(rt);
+        Vector2 middle = card.center;
+        float mx = card.width * 0.35f, my = card.height * 0.35f;
+
+        foreach (var z in CardDropZone.All)
+        {
+            if (z == null || !z.isActiveAndEnabled) continue;
+            Rect r = WorldRect((RectTransform)z.transform);
+            if (middle.x >= r.xMin - mx && middle.x <= r.xMax + mx &&
+                middle.y >= r.yMin - my && middle.y <= r.yMax + my) return true;
+        }
+        return false;
+    }
+
+    static readonly Vector3[] _corners = new Vector3[4];
+    static Rect WorldRect(RectTransform t)
+    {
+        t.GetWorldCorners(_corners);
+        return new Rect(_corners[0].x, _corners[0].y,
+                        _corners[2].x - _corners[0].x, _corners[2].y - _corners[0].y);
+    }
+
     void EnsureDragLayer()
     {
         if (dragLayer != null && dragLayer.parent == rootCanvas.transform) return;

@@ -28,7 +28,7 @@ public class AdsManager : MonoBehaviour
     const string TestAdUnitId = "ca-app-pub-3940256099942544/5224354917";
 
     [Header("Reward")]
-    public int rewardAmount = 150;          // Skate Tokens per fully watched ad
+    public int rewardAmount = 40;           // Skate Tokens per fully watched ad
 
     [Header("Cooldown")]
     public float cooldownSeconds = 300f;    // 5 minutes between ads

@@ -24,9 +24,9 @@ public static class TokenStore
 {
     public static readonly TokenPack[] Packs =
     {
-        new TokenPack("pack_s",  600,  "$0.99"),
-        new TokenPack("pack_m",  2000, "$2.99", "POPULAR"),
-        new TokenPack("pack_l",  3800, "$4.99", "BEST VALUE"),
-        new TokenPack("pack_xl", 8500, "$9.99", "+40% BONUS"),
+        new TokenPack("pack_s",  250,  "$0.99"),
+        new TokenPack("pack_m",  800,  "$2.99", "POPULAR"),
+        new TokenPack("pack_l",  1500, "$4.99", "BEST VALUE"),
+        new TokenPack("pack_xl", 3500, "$9.99", "+40% BONUS"),
     };
 }

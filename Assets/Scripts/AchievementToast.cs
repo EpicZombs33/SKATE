@@ -30,6 +30,7 @@ public class AchievementToast : MonoBehaviour
     float prevScale = 1f;
 
     RectTransform root, safe;
+    RectTransform curDim, curFrame;      // live banner pieces, so strays can be cleaned up
     TMP_FontAsset font;
     Sprite tile, medal, rays;
 
@@ -141,6 +142,19 @@ public class AchievementToast : MonoBehaviour
 
     void OnDestroy() { if (pausedByMe) Time.timeScale = prevScale; }
 
+    void LateUpdate()
+    {
+        // If a banner coroutine ever dies partway (an exception, a scene unload), its pieces would
+        // otherwise sit on screen forever. Nothing may outlive the run that made it.
+        if (!showing && (curDim != null || curFrame != null))
+        {
+            if (curDim   != null) Destroy(curDim.gameObject);
+            if (curFrame != null) Destroy(curFrame.gameObject);
+            curDim = null; curFrame = null;
+            if (pausedByMe) { Time.timeScale = prevScale; pausedByMe = false; }
+        }
+    }
+
     IEnumerator ShowOne(Item it, bool compact, bool celebrate)
     {
         skip = false;
@@ -150,14 +164,19 @@ public class AchievementToast : MonoBehaviour
         // dim backdrop + tap-to-skip catcher (dim only for the results celebration)
         var dim = NewUI("Dim", root); Stretch(dim);
         var di = dim.gameObject.AddComponent<Image>(); di.color = new Color(0f, 0f, 0.03f, celebrate ? 0.55f : 0f);
-        dim.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);
-        if (compact) di.raycastTarget = false;   // in-game: only the banner itself is tappable
+        // Only the VISIBLE celebration dim may swallow taps. An invisible full-screen catcher that
+        // outlives a crashed coroutine looks exactly like a frozen game, so it never blocks here.
+        di.raycastTarget = celebrate;
+        if (celebrate) dim.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);
+        curDim = dim;
 
         // banner: gold frame + dark inside, clipped so rays/shine stay inside
         var frame = NewUI("Banner", safe);
         frame.anchorMin = frame.anchorMax = new Vector2(0.5f, 1f); frame.pivot = new Vector2(0.5f, 1f);
         frame.sizeDelta = new Vector2(w + 16f, h + 16f);
         var fi = frame.gameObject.AddComponent<Image>(); SetTile(fi, new Color(0.94f, 0.72f, 0.16f));
+        frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);   // tap the banner to skip
+        curFrame = frame;
         frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);
         float restY = celebrate ? -(safe.rect.height / 2f - h / 2f - 8f) : (compact ? -205f : -30f);   // compact sits under the top seat
         frame.anchoredPosition = new Vector2(0f, h + 60f);
@@ -245,6 +264,7 @@ public class AchievementToast : MonoBehaviour
         foreach (var c in conf) if (c.rt != null) Destroy(c.rt.gameObject);
         Destroy(frame.gameObject);
         Destroy(dim.gameObject);
+        curDim = null; curFrame = null;
     }
 
     // ── style helpers ───────────────────────────────────────────

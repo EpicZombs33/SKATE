@@ -436,6 +436,13 @@ public class GameManager : MonoBehaviour
         RecordEliminations();
 
         List<Player> active = GetActivePlayers();
+
+        // The last players standing can all go out on the same resolution (both spell SKATE at
+        // once). Nobody is active then, so neither branch below fired and the match hung forever.
+        // Whoever went out last survived longest, so they take the win.
+        if (active.Count == 0 && eliminationOrder.Count > 0)
+            active = new List<Player> { eliminationOrder[eliminationOrder.Count - 1] };
+
         // Once you're knocked out, skip straight to the results: the AI with the fewest
         // letters wins (random pick if tied). Your place is already decided by when you went out.
         bool humanOut = players[0].isEliminated && active.Count > 1;

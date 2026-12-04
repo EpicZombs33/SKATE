@@ -138,12 +138,16 @@ public class DailyManager : MonoBehaviour
         if (def.id == null) return;
 
         string key = PRE_PROG + missionId;
-        int prog = Mathf.Min(PlayerPrefs.GetInt(key, 0) + amount, def.goal);
+        int before = PlayerPrefs.GetInt(key, 0);
+        if (before >= def.goal) return;        // already done — don't re-save or re-announce it
+
+        int prog = Mathf.Min(before + amount, def.goal);
         PlayerPrefs.SetInt(key, prog);
         PlayerPrefs.Save();
 
         DailyUI.Instance?.Refresh();
 
+        // only the moment it tips over counts, or the banner fires on every extra trick card
         if (prog >= def.goal && PlayerPrefs.GetInt(PRE_CLAIMED + missionId, 0) == 0)
             AchievementToast.Show(def.title, "Complete — claim your reward!", 0, "MISSION READY!");
     }
