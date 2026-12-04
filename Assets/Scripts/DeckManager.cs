@@ -9,22 +9,24 @@ public class DeckManager
 {
     public List<CardData> deck = new List<CardData>();
 
+    /// <summary>
+    /// The 10 real tricks, in deck order. Single source of truth — BuildDeck and the
+    /// Wildcard picker both read this, so adding a trick here adds it everywhere.
+    /// </summary>
+    public static readonly string[] TrickNames =
+    {
+        "Ollie", "Kickflip", "Heelflip", "Pop-Shove-It", "Impossible",
+        "50-50 Grind", "5-0 Grind", "Noseslide", "Nosegrind", "Tail Grab"
+    };
+
     /// <summary>Fills <see cref="deck"/> with every card (name × count). Called once per game.</summary>
     public void BuildDeck()
     {
         deck.Clear();
 
         // --- TRICK CARDS (104 total — 10 per trick × 10 tricks, + 4 Wildcards) ---
-        AddCards("Ollie",       CardType.Trick, "", 0, "", 10);
-        AddCards("Kickflip",    CardType.Trick, "", 0, "", 10);
-        AddCards("Heelflip",    CardType.Trick, "", 0, "", 10);
-        AddCards("Pop-Shove-It",CardType.Trick, "", 0, "", 10);
-        AddCards("Impossible",  CardType.Trick, "", 0, "", 10);
-        AddCards("50-50 Grind", CardType.Trick, "", 0, "", 10);
-        AddCards("5-0 Grind",   CardType.Trick, "", 0, "", 10);
-        AddCards("Noseslide",   CardType.Trick, "", 0, "", 10);
-        AddCards("Nosegrind",   CardType.Trick, "", 0, "", 10);
-        AddCards("Tail Grab",   CardType.Trick, "", 0, "", 10);
+        foreach (string trick in TrickNames)
+            AddCards(trick, CardType.Trick, "", 0, "", 10);
 
         // Wildcard — rare trick that matches ANY active trick (and any trick matches it)
         AddCards("Wildcard",    CardType.Trick, "", 0, "", 6);

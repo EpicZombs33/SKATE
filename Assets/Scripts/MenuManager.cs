@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using TMPro;
+using UnityEngine.UI;
 
 /// <summary>
 /// MenuManager — works across two separate scenes.
@@ -74,6 +75,110 @@ public class MenuManager : MonoBehaviour
     {
         if (difficultyPanel != null) difficultyPanel.SetActive(true);
         if (mainMenuPanel   != null) mainMenuPanel.SetActive(false);
+        BuildOpponentRow();
+        RefreshOpponentRow();
+    }
+
+    // ── How many skaters you're up against (1-3) ───────────────────
+    // Built in code and parked next to the BACK button, so there's nothing to wire
+    // up in the Inspector and the existing difficulty cards aren't disturbed.
+
+    [Header("Opponents (optional — built next to BACK if left empty)")]
+    [Tooltip("Where the 1 / 2 / 3 picker goes. Leave empty to place it automatically.")]
+    public RectTransform opponentRowParent;
+
+    GameObject  opponentRow;
+    readonly Image[]    oppFills  = new Image[3];
+    readonly TMP_Text[] oppLabels = new TMP_Text[3];
+
+    static readonly Color OppOn      = new Color(0.94f, 0.72f, 0.16f);
+    static readonly Color OppOff     = new Color(0.23f, 0.24f, 0.31f);
+    static readonly Color OppTextOn  = new Color(0.10f, 0.10f, 0.14f);
+    static readonly Color OppTextOff = new Color(0.72f, 0.74f, 0.82f);
+
+    public void SetOpponents1() { SetOpponents(1); }
+    public void SetOpponents2() { SetOpponents(2); }
+    public void SetOpponents3() { SetOpponents(3); }
+
+    public void SetOpponents(int n)
+    {
+        GameSettings.Opponents = n;
+        RefreshOpponentRow();
+    }
+
+    void BuildOpponentRow()
+    {
+        if (opponentRow != null || difficultyPanel == null) return;
+
+        RectTransform parent = opponentRowParent;
+        if (parent == null)
+        {
+            // Sit in the same container as the BACK button so the safe-area inset applies.
+            foreach (Transform t in difficultyPanel.GetComponentsInChildren<Transform>(true))
+                if (t.name == "DifficultyBackButton") { parent = (RectTransform)t.parent; break; }
+        }
+        if (parent == null) parent = (RectTransform)difficultyPanel.transform;
+
+        TMP_Text sample = difficultyPanel.GetComponentInChildren<TMP_Text>(true);
+        TMP_FontAsset font = sample != null ? sample.font : null;
+
+        opponentRow = new GameObject("OpponentRow", typeof(RectTransform));
+        var row = (RectTransform)opponentRow.transform;
+        row.SetParent(parent, false);
+        row.anchorMin = row.anchorMax = new Vector2(0.5f, 0f);
+        row.pivot = new Vector2(0.5f, 0f);
+        row.anchoredPosition = new Vector2(560f, 32f);     // to the right of BACK
+        row.sizeDelta = new Vector2(380f, 152f);
+
+        MakeLabel(row, "Caption", "SKATERS", 28f, new Color(0.96f, 0.84f, 0.35f),
+                  new Vector2(0f, 122f), new Vector2(380f, 40f), font);
+
+        for (int i = 0; i < 3; i++)
+        {
+            int count = i + 1;                              // own copy per button
+            var btn = new GameObject("Opp" + count, typeof(RectTransform));
+            var brt = (RectTransform)btn.transform;
+            brt.SetParent(row, false);
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0f);
+            brt.anchoredPosition = new Vector2((i - 1) * 118f, 10f);
+            brt.sizeDelta = new Vector2(104f, 92f);
+
+            oppFills[i] = brt.gameObject.AddComponent<Image>();
+            brt.gameObject.AddComponent<Button>().onClick.AddListener(() => SetOpponents(count));
+            oppLabels[i] = MakeLabel(brt, "Label", count.ToString(), 44f, Color.white,
+                                     Vector2.zero, new Vector2(96f, 84f), font);
+            oppLabels[i].rectTransform.anchorMin = oppLabels[i].rectTransform.anchorMax =
+                oppLabels[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            oppLabels[i].rectTransform.anchoredPosition = Vector2.zero;
+        }
+    }
+
+    void RefreshOpponentRow()
+    {
+        int sel = GameSettings.Opponents;
+        for (int i = 0; i < 3; i++)
+        {
+            bool on = (i + 1) == sel;
+            if (oppFills[i]  != null) oppFills[i].color  = on ? OppOn : OppOff;
+            if (oppLabels[i] != null) oppLabels[i].color = on ? OppTextOn : OppTextOff;
+        }
+    }
+
+    TMP_Text MakeLabel(RectTransform parent, string name, string body, float size, Color col,
+                       Vector2 pos, Vector2 sizeDelta, TMP_FontAsset font)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(parent, false);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = pos; rt.sizeDelta = sizeDelta;
+        var t = go.AddComponent<TextMeshProUGUI>();
+        t.text = body; t.fontSize = size; t.color = col;
+        t.alignment = TextAlignmentOptions.Center;
+        t.textWrappingMode = TextWrappingModes.NoWrap;
+        t.raycastTarget = false;
+        if (font != null) t.font = font;
+        return t;
     }
 
     public void CloseDifficulty()

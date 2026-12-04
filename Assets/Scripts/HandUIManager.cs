@@ -20,6 +20,10 @@ public class HandUIManager : MonoBehaviour
     bool recoveryPlayedThisTurn = false;
     bool mainCardPlayedThisTurn = false;
     bool letterTakenThisTurn    = false;
+    // Break the Law is a free counter: it lifts a Police block without using up your
+    // card for the turn. Tracked separately so End Turn still works if you counter
+    // and then have nothing playable left.
+    bool counterPlayedThisTurn  = false;
 
     // True from the instant a play is accepted until the hand UI rebuilds.
     // Blocks a second play from firing on a stale card during that window
@@ -49,6 +53,7 @@ public class HandUIManager : MonoBehaviour
         recoveryPlayedThisTurn = false;
         mainCardPlayedThisTurn = false;
         letterTakenThisTurn    = false;
+        counterPlayedThisTurn  = false;
         RefreshHand();
     }
 
@@ -85,7 +90,8 @@ public class HandUIManager : MonoBehaviour
         // Can't pass a free turn doing nothing — you must play a card (or take a letter).
         // Exception: if an obstacle is blocking you, passing is allowed.
         bool blocked = GameManager.Instance.turnManager.IsNextPlayerBlocked();
-        if (!blocked && !mainCardPlayedThisTurn && !letterTakenThisTurn && !recoveryPlayedThisTurn)
+        if (!blocked && !mainCardPlayedThisTurn && !letterTakenThisTurn &&
+            !recoveryPlayedThisTurn && !counterPlayedThisTurn)
         {
             SoundManager.Instance?.PlayCardDenied();
             UIManager.Instance.UpdateStatus("Play a card before ending your turn!");
@@ -110,6 +116,7 @@ public class HandUIManager : MonoBehaviour
         recoveryPlayedThisTurn = false;
         mainCardPlayedThisTurn = false;
         letterTakenThisTurn    = false;
+        counterPlayedThisTurn  = false;
         UIManager.Instance.SetPlayerTurn(false);
         GameManager.Instance.EndTurn();
     }
@@ -383,6 +390,36 @@ public class HandUIManager : MonoBehaviour
             }
         }
 
+        // ── Leading with a Wildcard: you name the trick ────────────────────
+        // Answering someone else's trick with a Wildcard still just matches — no panel.
+        if (card.cardType == CardType.Trick && card.cardName == "Wildcard" &&
+            lastTrick == null && !isBlocked)
+        {
+            isResolvingPlay = true;                 // nothing else can be played while it's up
+            CardData pending = card;
+            Vector3 pos      = cardWorldPos;
+            bool oneVOne     = isOneVOne;
+
+            bool shown = WildcardPicker.Show(
+                handPanel,
+                chosen => DoMainPlay(pending, pos, null, oneVOne, chosen),
+                ()     => { isResolvingPlay = false; RefreshHand(); });
+
+            if (shown) return true;
+            isResolvingPlay = false;                // no canvas — play it the old way instead
+        }
+
+        return DoMainPlay(card, cardWorldPos, lastTrick, isOneVOne, null);
+    }
+
+    /// <summary>
+    /// The actual play of a main card. Split out from OnCardSelected so the Wildcard
+    /// picker can call it once the player has named their trick.
+    /// </summary>
+    bool DoMainPlay(CardData card, Vector3 cardWorldPos, CardData lastTrick, bool isOneVOne, string wildChoice)
+    {
+        TurnManager tm = GameManager.Instance.turnManager;
+
         // 1v1: matching the trick gives the trick originator another turn
         bool triggerRepeat = isOneVOne &&
                              lastTrick != null &&
@@ -396,17 +433,28 @@ public class HandUIManager : MonoBehaviour
         {
             SoundManager.Instance?.PlayTrickPlayed();
             if (TrickAnimationUI.Instance != null)
-                TrickAnimationUI.Instance.PlayTrickAnimation(card.cardName, "You");
+                TrickAnimationUI.Instance.PlayTrickAnimation(
+                    string.IsNullOrEmpty(wildChoice) ? card.cardName : wildChoice, "You");
         }
         else
         {
             SoundManager.Instance?.PlayCardPlayed();
         }
 
-        tm.PlayCard(humanPlayer, card);
+        // Break the Law only cancels the Police block — it is NOT your card for the turn.
+        bool isCounter = card.cardName == "Break the Law";
+
+        tm.PlayCard(humanPlayer, card, wildChoice);
         if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
-        mainCardPlayedThisTurn = true;
-        if (UIManager.Instance != null) UIManager.Instance.DisableTakeLetter();
+        if (isCounter)
+        {
+            counterPlayedThisTurn = true;
+        }
+        else
+        {
+            mainCardPlayedThisTurn = true;
+            if (UIManager.Instance != null) UIManager.Instance.DisableTakeLetter();
+        }
         if (LastPlayedUI.Instance != null)
             LastPlayedUI.Instance.ShowCard(card, "You");
 
@@ -423,7 +471,11 @@ public class HandUIManager : MonoBehaviour
         if (triggerRepeat)
             GameManager.Instance.SetRepeatTurn();
 
-        if (recoveryPlayedThisTurn)
+        if (isCounter)
+            UIManager.Instance.UpdateStatus("Police cancelled! Now play a card.");
+        else if (!string.IsNullOrEmpty(wildChoice))
+            UIManager.Instance.UpdateStatus("You called " + wildChoice + "! Play a Recovery or click End Turn.");
+        else if (recoveryPlayedThisTurn)
             UIManager.Instance.UpdateStatus("Card played! Click End Turn when ready.");
         else
             UIManager.Instance.UpdateStatus("Card played! Play a Recovery or click End Turn.");

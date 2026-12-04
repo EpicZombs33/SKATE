@@ -3,7 +3,8 @@ using TMPro;
 
 /// <summary>
 /// Settings panel: music + SFX volume (−/+ steps) and a Reset Progress button
-/// (two-tap confirm). Volumes persist via SoundManager's static API.
+/// (asks for confirmation in a dialog — it destroys paid-for tokens).
+/// Volumes persist via SoundManager's static API.
 /// </summary>
 public class SettingsUI : MonoBehaviour
 {
@@ -88,16 +89,18 @@ public class SettingsUI : MonoBehaviour
         Application.OpenURL(privacyUrl);
     }
 
-    // ── Reset progress (two-tap confirm) ──────────────────────────
+    // ── Reset progress ────────────────────────────────────────────
+    // This wipes Skate Tokens, and tokens can be bought with real money. A two-tap button was
+    // far too easy to hit by accident for something that destroys what someone paid for, so it
+    // asks properly and says what it takes.
     public void OnResetClicked()
     {
-        if (!resetArmed)
-        {
-            resetArmed = true;
-            UpdateResetLabel();
-            return;
-        }
+        if (confirmRoot != null) return;        // already asking
+        BuildConfirm();
+    }
 
+    void DoReset()
+    {
         PlayerPrefs.DeleteAll();
         PlayerPrefs.Save();
         Economy.OnCoinsChanged?.Invoke(Economy.Coins);     // refresh any coin labels
@@ -106,6 +109,108 @@ public class SettingsUI : MonoBehaviour
         UpdateResetLabel();
         RefreshLabels();
         Debug.Log("Progress reset — tokens, unlocks, achievements, and settings cleared.");
+    }
+
+    // ── "are you sure" dialog, built in code so it needs no scene setup ──
+    GameObject confirmRoot;
+
+    void CloseConfirm()
+    {
+        if (confirmRoot != null) Destroy(confirmRoot);
+        confirmRoot = null;
+    }
+
+    void BuildConfirm()
+    {
+        // This script lives on SettingsController at the scene root, NOT under the Canvas, so
+        // GetComponentInParent<Canvas>() finds nothing. Take the canvas from the panel instead.
+        Canvas canvas = null;
+        if (panel != null)      canvas = panel.GetComponentInParent<Canvas>();
+        if (canvas == null && resetLabel != null) canvas = resetLabel.GetComponentInParent<Canvas>();
+        if (canvas == null)     canvas = FindFirstObjectByType<Canvas>();
+
+        // If there is still no canvas, DO NOTHING. Deleting someone's tokens because the
+        // confirmation box could not be drawn is never the right answer.
+        if (canvas == null)
+        {
+            Debug.LogWarning("Settings: no Canvas found, so the delete confirmation can't be shown. Nothing was deleted.");
+            confirmRoot = null;
+            return;
+        }
+        RectTransform parent = canvas.rootCanvas.GetComponent<RectTransform>();
+
+        confirmRoot = new GameObject("DeleteDataConfirm", typeof(RectTransform));
+        var rootRt = (RectTransform)confirmRoot.transform;
+        rootRt.SetParent(parent, false);
+        rootRt.anchorMin = Vector2.zero; rootRt.anchorMax = Vector2.one;
+        rootRt.offsetMin = rootRt.offsetMax = Vector2.zero;
+        confirmRoot.transform.SetAsLastSibling();
+
+        // dim behind, tapping it cancels
+        var dim = NewRect("Dim", rootRt);
+        dim.anchorMin = Vector2.zero; dim.anchorMax = Vector2.one;
+        dim.offsetMin = dim.offsetMax = Vector2.zero;
+        var dimImg = dim.gameObject.AddComponent<UnityEngine.UI.Image>();
+        dimImg.color = new Color(0f, 0f, 0.02f, 0.75f);
+        dim.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(CloseConfirm);
+
+        // panel
+        var panelRt = NewRect("Panel", rootRt);
+        panelRt.anchorMin = panelRt.anchorMax = panelRt.pivot = new Vector2(0.5f, 0.5f);
+        panelRt.sizeDelta = new Vector2(1000f, 520f);
+        var pimg = panelRt.gameObject.AddComponent<UnityEngine.UI.Image>();
+        pimg.color = new Color(0.94f, 0.72f, 0.16f);        // gold frame
+
+        var innerRt = NewRect("Inner", panelRt);
+        innerRt.anchorMin = Vector2.zero; innerRt.anchorMax = Vector2.one;
+        innerRt.offsetMin = new Vector2(8f, 8f); innerRt.offsetMax = new Vector2(-8f, -8f);
+        innerRt.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0.086f, 0.094f, 0.14f);
+
+        MakeText(innerRt, "Title", "DELETE ALL DATA?", 54, new Color(0.96f, 0.84f, 0.35f),
+                 new Vector2(0f, 170f), new Vector2(940f, 70f));
+        MakeText(innerRt, "Body",
+                 "This erases your Skate Tokens, every item you own,\nand all your achievements.\n\n" +
+                 "Tokens you paid real money for are erased too,\nand they cannot be given back.",
+                 34, new Color(0.84f, 0.86f, 0.92f),
+                 new Vector2(0f, 20f), new Vector2(940f, 220f));
+
+        MakeButton(innerRt, "CancelBtn", "KEEP MY STUFF", new Vector2(-230f, -165f),
+                   new Color(0.23f, 0.24f, 0.31f), CloseConfirm);
+        MakeButton(innerRt, "DeleteBtn", "DELETE", new Vector2(230f, -165f),
+                   new Color(0.62f, 0.15f, 0.15f), () => { CloseConfirm(); DoReset(); });
+    }
+
+    RectTransform NewRect(string name, RectTransform parent)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(parent, false);
+        return rt;
+    }
+
+    TMP_Text MakeText(RectTransform parent, string name, string body, float size, Color col,
+                      Vector2 pos, Vector2 sizeDelta)
+    {
+        var rt = NewRect(name, parent);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos; rt.sizeDelta = sizeDelta;
+        var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        t.text = body; t.fontSize = size; t.color = col;
+        t.alignment = TextAlignmentOptions.Center;
+        t.raycastTarget = false;
+        if (resetLabel != null) { t.font = resetLabel.font; t.fontMaterial = resetLabel.fontMaterial; }
+        return t;
+    }
+
+    void MakeButton(RectTransform parent, string name, string label, Vector2 pos, Color fill,
+                    UnityEngine.Events.UnityAction onClick)
+    {
+        var rt = NewRect(name, parent);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(400f, 110f);
+        rt.gameObject.AddComponent<UnityEngine.UI.Image>().color = fill;
+        rt.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(onClick);
+        MakeText(rt, "Label", label, 34, Color.white, Vector2.zero, new Vector2(380f, 90f));
     }
 
     void UpdateResetLabel()

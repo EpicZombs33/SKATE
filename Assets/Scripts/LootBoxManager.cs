@@ -43,6 +43,7 @@ public static class LootBoxManager
         PlayerPrefs.SetInt("stat_lootboxes", total);
         PlayerPrefs.Save();
         AchievementManager.Instance?.OnLootBoxOpened(total);
+        GameAnalytics.LootBoxOpened(total);
 
         return new OpenResult { consolation = false, prize = prize };
     }

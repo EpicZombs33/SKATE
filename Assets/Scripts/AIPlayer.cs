@@ -61,30 +61,41 @@ public class AIPlayer : MonoBehaviour
         if (turnManager.IsNextPlayerBlocked())
         {
             string blocker = turnManager.GetLastObstacle();
+            bool countered = false;
 
             if (blocker == "Police")
             {
                 CardData breakLaw = GetCardByName(aiPlayer, "Break the Law");
                 if (breakLaw != null)
                 {
+                    // Free counter — the block is lifted and the AI carries on with a
+                    // normal turn instead of wasting it (matches the human's rules).
                     PlayAICard(aiPlayer, breakLaw);
-                    gameManager.EndTurn();
-                    yield break;
+                    turnManager.ClearBlock();
+                    countered = true;
+                    yield return new WaitForSeconds(0.9f);
+                    if (gameManager.gameOver) yield break;
+                    while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+                        yield return null;
+                    if (gameManager.gameOver) yield break;
                 }
             }
 
-            CardData recovery = GetPlayableRecovery(aiPlayer);
-            if (recovery != null)
+            if (!countered)
             {
-                PlayAICard(aiPlayer, recovery);
+                CardData recovery = GetPlayableRecovery(aiPlayer);
+                if (recovery != null)
+                {
+                    PlayAICard(aiPlayer, recovery);
+                    gameManager.EndTurn();
+                    yield break;
+                }
+
+                turnManager.ConsumeBlock();   // uses one charge (Grocery Cart blocks 2 players)
+                Debug.Log(aiPlayer.playerName + " is blocked and skips!");
                 gameManager.EndTurn();
                 yield break;
             }
-
-            turnManager.ConsumeBlock();   // uses one charge (Grocery Cart blocks 2 players)
-            Debug.Log(aiPlayer.playerName + " is blocked and skips!");
-            gameManager.EndTurn();
-            yield break;
         }
 
         // --- Respond to an active trick ---
@@ -180,12 +191,18 @@ public class AIPlayer : MonoBehaviour
     // Triggers the fly-to-center animation then processes the card play
     void PlayAICard(Player aiPlayer, CardData card)
     {
+        // Leading with a Wildcard? The AI has to call a trick too, same as you do.
+        string wildChoice = null;
+        if (card.cardType == CardType.Trick && card.cardName == "Wildcard" &&
+            turnManager.GetLastTrickPlayed() == null)
+            wildChoice = ChooseWildTrick(aiPlayer);
+
         if (CardAnimator.Instance != null)
         {
             int idx = GameManager.Instance.players.IndexOf(aiPlayer);
             CardAnimator.Instance.PlayCard(card, CardAnimator.Instance.GetAIStartPosition(idx));
         }
-        turnManager.PlayCard(aiPlayer, card);
+        turnManager.PlayCard(aiPlayer, card, wildChoice);
         if (LastPlayedUI.Instance != null)
             LastPlayedUI.Instance.ShowCard(card, aiPlayer.playerName);
         TableJuice.Instance?.OnAICard(aiPlayer, card);   // trash talk bubble
@@ -193,12 +210,39 @@ public class AIPlayer : MonoBehaviour
         {
             SoundManager.Instance?.PlayTrickPlayed();
             if (TrickAnimationUI.Instance != null)
-                TrickAnimationUI.Instance.PlayTrickAnimation(card.cardName, aiPlayer.playerName);
+                TrickAnimationUI.Instance.PlayTrickAnimation(
+                    string.IsNullOrEmpty(wildChoice) ? card.cardName : wildChoice, aiPlayer.playerName);
         }
         else
         {
             SoundManager.Instance?.PlayCardPlayed();
         }
+    }
+
+    /// <summary>
+    /// Which trick an AI calls when it leads a Wildcard. Hard and Impossible call something
+    /// they are already holding, so they can match it when play comes back around; the
+    /// easier AIs just call at random. Nobody looks at anyone else's hand.
+    /// </summary>
+    string ChooseWildTrick(Player self)
+    {
+        string[] tricks = DeckManager.TrickNames;
+
+        if (GameSettings.Difficulty == Difficulty.Hard ||
+            GameSettings.Difficulty == Difficulty.Impossible)
+        {
+            string best = null;
+            int bestCount = 0;
+            foreach (string t in tricks)
+            {
+                int n = 0;
+                foreach (CardData c in self.hand.hand) if (c.cardName == t) n++;
+                if (n > bestCount) { bestCount = n; best = t; }
+            }
+            if (best != null) return best;
+        }
+
+        return tricks[Random.Range(0, tricks.Length)];
     }
 
     CardData GetBestFreePlay(Player self, Player nextPlayer)

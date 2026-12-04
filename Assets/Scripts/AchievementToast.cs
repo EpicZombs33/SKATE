@@ -31,6 +31,7 @@ public class AchievementToast : MonoBehaviour
 
     RectTransform root, safe;
     RectTransform curDim, curFrame;      // live banner pieces, so strays can be cleaned up
+    float bannerStarted;                 // when the current banner began, for the stuck-banner watchdog
     TMP_FontAsset font;
     Sprite tile, medal, rays;
 
@@ -144,20 +145,31 @@ public class AchievementToast : MonoBehaviour
 
     void LateUpdate()
     {
-        // If a banner coroutine ever dies partway (an exception, a scene unload), its pieces would
-        // otherwise sit on screen forever. Nothing may outlive the run that made it.
-        if (!showing && (curDim != null || curFrame != null))
+        if (curDim == null && curFrame == null) return;
+
+        // A banner coroutine can die partway through (an exception while building it, a scene
+        // unload). Then its half-built pieces sit on screen forever and `showing` stays true, so
+        // no further banner ever runs either. Clear up both cases: the run is over, or it has
+        // plainly hung. No banner legitimately lasts anywhere near this long.
+        bool runEnded = !showing;
+        bool hung     = Time.unscaledTime - bannerStarted > 12f;
+        if (!runEnded && !hung) return;
+
+        if (curDim   != null) Destroy(curDim.gameObject);
+        if (curFrame != null) Destroy(curFrame.gameObject);
+        curDim = null; curFrame = null;
+        if (pausedByMe) { Time.timeScale = prevScale; pausedByMe = false; }
+        if (hung)
         {
-            if (curDim   != null) Destroy(curDim.gameObject);
-            if (curFrame != null) Destroy(curFrame.gameObject);
-            curDim = null; curFrame = null;
-            if (pausedByMe) { Time.timeScale = prevScale; pausedByMe = false; }
+            showing = false;          // let later achievements show again
+            Debug.LogWarning("AchievementToast: banner hung and was cleared.");
         }
     }
 
     IEnumerator ShowOne(Item it, bool compact, bool celebrate)
     {
         skip = false;
+        bannerStarted = Time.unscaledTime;
         float w = compact ? 780f : 1060f, h = compact ? 118f : 190f;
         float scale = compact ? 0.62f : 1f;    // text/medal size factor
 
@@ -175,9 +187,8 @@ public class AchievementToast : MonoBehaviour
         frame.anchorMin = frame.anchorMax = new Vector2(0.5f, 1f); frame.pivot = new Vector2(0.5f, 1f);
         frame.sizeDelta = new Vector2(w + 16f, h + 16f);
         var fi = frame.gameObject.AddComponent<Image>(); SetTile(fi, new Color(0.94f, 0.72f, 0.16f));
-        frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);   // tap the banner to skip
         curFrame = frame;
-        frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);
+        frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);   // tap the banner to skip
         float restY = celebrate ? -(safe.rect.height / 2f - h / 2f - 8f) : (compact ? -205f : -30f);   // compact sits under the top seat
         frame.anchoredPosition = new Vector2(0f, h + 60f);
 

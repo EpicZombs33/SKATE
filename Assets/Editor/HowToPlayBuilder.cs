@@ -19,7 +19,7 @@ public static class HowToPlayBuilder
 "Draw back up to 5 cards, then press END TURN.\n\n" +
 "<b>TRICK CARDS</b>\n" +
 "Ollie, Kickflip, grinds, etc. The next players must play the SAME trick or take a letter.\n" +
-"<b>Wildcard</b> — matches ANY trick (and any trick matches it).\n\n" +
+"<b>Wildcard</b> — lead it and you call the trick everyone must match.\nPlayed against a trick, it matches anything.\n\n" +
 "<b>OBSTACLES</b> (each hits the next player differently)\n" +
 "<b>Work Zone</b> — they're blocked: can only play a Special or pass.\n" +
 "<b>Police</b> — blocked; counter it with Break the Law.\n" +

@@ -102,6 +102,7 @@ public class TutorialManager : MonoBehaviour
     void SaveStep()
     {
         if (step == 99) return;           // already finished — DoneKey covers it
+        GameAnalytics.TutorialStep(Mathf.Clamp(step, 0, 7));   // where people give up
         PlayerPrefs.SetInt(StepKey, Mathf.Clamp(step, 0, 7));
         PlayerPrefs.Save();
     }
@@ -355,6 +356,7 @@ public class TutorialManager : MonoBehaviour
 
     void FinishTutorial()
     {
+        if (step != 99) GameAnalytics.TutorialFinished();
         step = 99;
         PlayerPrefs.SetInt(DoneKey, 1);
         PlayerPrefs.DeleteKey(StepKey);

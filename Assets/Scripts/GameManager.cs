@@ -37,21 +37,28 @@ public class GameManager : MonoBehaviour
         Instance = this;
     }
 
+    float matchStartTime;
+
     void Start()
     {
         SetupGame();
         AchievementManager.Instance?.OnGameStart();
+        matchStartTime = Time.time;
+        GameAnalytics.Begin();
+        GameAnalytics.MatchStart(GameSettings.Difficulty.ToString());
     }
 
     void SetupGame()
     {
         var you = new Player("You");
         players.Add(you);
-        // 3 AIs with random skater nicknames and avatars, plus your own avatar (all 4 different)
-        var names   = AINames.PickDifferent(AINames.Nicknames.Length, 3);
-        var avatars = AINames.PickDifferent(AINames.Avatars.Length, 4);
-        you.avatarIndex = avatars[3];
-        for (int i = 0; i < 3; i++)
+        // 1-3 AIs (your pick on the main menu) with random skater nicknames and avatars,
+        // plus your own avatar — all different.
+        int aiCount = GameSettings.Opponents;
+        var names   = AINames.PickDifferent(AINames.Nicknames.Length, aiCount);
+        var avatars = AINames.PickDifferent(AINames.Avatars.Length, aiCount + 1);
+        you.avatarIndex = avatars[aiCount];
+        for (int i = 0; i < aiCount; i++)
         {
             var ai = new Player(AINames.Nicknames[names[i]], true);
             ai.avatarIndex = avatars[i];
@@ -88,36 +95,27 @@ public class GameManager : MonoBehaviour
     //   mistakeChance (global)  — how often an AI fumbles a trick it could have matched
     void ApplyDifficulty()
     {
+        float[] aggression;
+        float   mistakes;
+
         switch (GameSettings.Difficulty)
         {
             case Difficulty.Easy:
-                players[1].aiAggression = 0.30f;
-                players[2].aiAggression = 0.20f;
-                players[3].aiAggression = 0.15f;
-                if (aiPlayer != null) aiPlayer.mistakeChance = 0.40f; // fumbles a lot
-                break;
-
+                aggression = new[] { 0.30f, 0.20f, 0.15f }; mistakes = 0.40f; break;  // fumbles a lot
             case Difficulty.Hard:
-                players[1].aiAggression = 0.95f;
-                players[2].aiAggression = 0.85f;
-                players[3].aiAggression = 0.80f;
-                if (aiPlayer != null) aiPlayer.mistakeChance = 0.02f; // almost never fumbles
-                break;
-
+                aggression = new[] { 0.95f, 0.85f, 0.80f }; mistakes = 0.02f; break;  // almost never fumbles
             case Difficulty.Impossible:
-                players[1].aiAggression = 1.0f;
-                players[2].aiAggression = 1.0f;
-                players[3].aiAggression = 1.0f;
-                if (aiPlayer != null) aiPlayer.mistakeChance = 0.0f;  // perfect play, never fumbles
-                break;
-
+                aggression = new[] { 1.00f, 1.00f, 1.00f }; mistakes = 0.00f; break;  // perfect play
             default: // Medium — the original balanced personalities
-                players[1].aiAggression = 0.85f;
-                players[2].aiAggression = 0.55f;
-                players[3].aiAggression = 0.30f;
-                if (aiPlayer != null) aiPlayer.mistakeChance = 0.15f;
-                break;
+                aggression = new[] { 0.85f, 0.55f, 0.30f }; mistakes = 0.15f; break;
         }
+
+        // Loops over however many AIs SetupGame actually made (1, 2 or 3), so picking
+        // fewer opponents can never run off the end of the list.
+        for (int i = 1; i < players.Count; i++)
+            players[i].aiAggression = aggression[Mathf.Min(i - 1, aggression.Length - 1)];
+
+        if (aiPlayer != null) aiPlayer.mistakeChance = mistakes;
 
         Debug.Log("Difficulty set to " + GameSettings.Difficulty +
                   (aiPlayer != null ? " (mistakeChance=" + aiPlayer.mistakeChance + ")" : ""));
@@ -459,6 +457,9 @@ public class GameManager : MonoBehaviour
             int coins = CoinsForPlace(place);
             LastPlace = place;
             LastCoinsEarned = coins;
+            GameAnalytics.MatchEnd(GameSettings.Difficulty.ToString(), place,
+                                   Mathf.RoundToInt(Time.time - matchStartTime),
+                                   players[0].lettersObtained.Count);
             Economy.Add(coins);
             Debug.Log("You finished place " + place + " — earned " + coins + " coins. Balance: " + Economy.Coins);
 

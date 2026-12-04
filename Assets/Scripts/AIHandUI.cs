@@ -2,7 +2,8 @@ using UnityEngine;
 using System.Collections.Generic;
 
 /// <summary>
-/// Displays face-down card visuals for all 3 AI players.
+/// Displays face-down card visuals for the AI players (1-3, set on the main menu).
+/// Seats fill in order and any spare seat panel is switched off at game start.
 ///
 /// SCENE SETUP:
 ///   1. Create an empty GameObject called "AIHandUI" and attach this script.
@@ -43,9 +44,59 @@ public class AIHandUI : MonoBehaviour
     private List<GameObject> ai2Pool = new List<GameObject>();
     private List<GameObject> ai3Pool = new List<GameObject>();
 
+    [Header("Seat panels (optional — found by name if left empty)")]
+    [Tooltip("The whole seat panel for AI 1 / 2 / 3. Hidden when you play fewer opponents.")]
+    public Transform[] seatPanels = new Transform[3];
+
+    bool seatsApplied = false;
+
     void Awake()
     {
         Instance = this;
+    }
+
+    /// <summary>
+    /// Switches off the seats nobody is sitting in. Seats always fill in order, so
+    /// 1 opponent uses the top seat and 2 use the top and left seats. Runs once.
+    /// </summary>
+    void ApplySeatCount()
+    {
+        if (seatsApplied) return;
+        seatsApplied = true;
+
+        int aiCount = GameManager.Instance.players.Count - 1;
+        if (aiCount >= 3) return;                       // full table, nothing to hide
+
+        Transform[] areas = { ai1CardArea, ai2CardArea, ai3CardArea };
+
+        for (int seat = 0; seat < 3; seat++)
+        {
+            if (seat < aiCount) continue;               // someone is sitting here
+
+            Transform panel = (seatPanels != null && seat < seatPanels.Length) ? seatPanels[seat] : null;
+            if (panel == null) panel = FindSeatPanel("AI" + (seat + 1) + "Panel");
+            // Last resort: hide just the card area's parent rather than nothing at all.
+            if (panel == null && areas[seat] != null) panel = areas[seat].parent;
+
+            if (panel != null) panel.gameObject.SetActive(false);
+            else Debug.LogWarning("AIHandUI: couldn't find seat panel " + (seat + 1) + " to hide.");
+        }
+    }
+
+    // Searches the canvas (inactive objects included) for a seat panel by name.
+    Transform FindSeatPanel(string name)
+    {
+        Transform anchor = ai1CardArea != null ? ai1CardArea
+                         : ai2CardArea != null ? ai2CardArea
+                         : ai3CardArea;
+        if (anchor == null) return null;
+
+        Canvas canvas = anchor.GetComponentInParent<Canvas>();
+        if (canvas == null) return null;
+
+        foreach (Transform t in canvas.rootCanvas.GetComponentsInChildren<Transform>(true))
+            if (t.name == name) return t;
+        return null;
     }
 
     /// <summary>
@@ -55,6 +106,7 @@ public class AIHandUI : MonoBehaviour
     public void RefreshAIHands()
     {
         var players = GameManager.Instance.players;
+        ApplySeatCount();
 
         if (players.Count > 1)
             RefreshPanel(players[1].hand.hand.Count, ai1CardArea, ai1Pool);

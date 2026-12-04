@@ -21,7 +21,10 @@ public class TurnManager : MonoBehaviour
         gameManager = GameManager.Instance;
     }
 
-    public void PlayCard(Player player, CardData card)
+    /// <param name="wildChoice">
+    /// When a Wildcard is LED (no active trick), the trick its owner called. Ignored otherwise.
+    /// </param>
+    public void PlayCard(Player player, CardData card, string wildChoice = null)
     {
         usedRecoveryTrick = false;
 
@@ -51,7 +54,7 @@ public class TurnManager : MonoBehaviour
 
         switch (card.cardType)
         {
-            case CardType.Trick:    PlayTrickCard(player, card);    break;
+            case CardType.Trick:    PlayTrickCard(player, card, wildChoice); break;
             case CardType.Obstacle: PlayObstacleCard(player, card); break;
             case CardType.Recovery: PlayRecoveryCard(player, card); break;
             case CardType.Special:  PlaySpecialCard(player, card);  break;
@@ -91,8 +94,15 @@ public class TurnManager : MonoBehaviour
         return a == b || a == "Wildcard" || b == "Wildcard";
     }
 
-    void PlayTrickCard(Player player, CardData card)
+    void PlayTrickCard(Player player, CardData card, string wildChoice = null)
     {
+        // A Wildcard that LEADS becomes whatever trick its owner called, so the table has
+        // something real to match. Answering an existing trick with a Wildcard still just
+        // matches — no choice needed, and wildChoice is ignored there.
+        bool calledWild = card.cardName == "Wildcard" &&
+                          !string.IsNullOrEmpty(wildChoice) &&
+                          lastTrickPlayed == null;
+
         // Detect a successful trick match before updating lastTrickPlayed
         if (lastTrickPlayed != null && TricksMatch(card.cardName, lastTrickPlayed.cardName))
         {
@@ -104,14 +114,23 @@ public class TurnManager : MonoBehaviour
         if (lastTrickPlayed == null || !TricksMatch(card.cardName, lastTrickPlayed.cardName))
             lastTrickOriginatorIndex = GameManager.Instance.players.IndexOf(player);
 
-        lastTrickPlayed = card;
-        Debug.Log(player.playerName + " played trick: " + card.cardName);
+        // NEVER rename the real card — it goes back into the deck and would stay renamed
+        // forever. The called trick lives on a stand-in CardData instead.
+        lastTrickPlayed = calledWild
+            ? new CardData { cardName = wildChoice, cardType = CardType.Trick,
+                             description = "Called with a Wildcard" }
+            : card;
+
+        Debug.Log(player.playerName + " played trick: " + lastTrickPlayed.cardName +
+                  (calledWild ? " (called with a Wildcard)" : ""));
 
         if (UIManager.Instance != null)
-            UIManager.Instance.UpdateStatus(player.playerName + " played " + card.cardName + "!");
+            UIManager.Instance.UpdateStatus(calledWild
+                ? player.playerName + " played a Wildcard and called " + wildChoice + "!"
+                : player.playerName + " played " + card.cardName + "!");
 
         if (PlayZoneUI.Instance != null)
-            PlayZoneUI.Instance.UpdateLastPlayed(card);
+            PlayZoneUI.Instance.UpdateLastPlayed(lastTrickPlayed);
     }
 
     void PlayObstacleCard(Player player, CardData card)
@@ -208,7 +227,9 @@ public class TurnManager : MonoBehaviour
         else if (card.cardName == "Break the Law")
         {
             // Validation (Police-only) is enforced before PlayCard is called (in AIPlayer/HandUIManager).
-            // By the time we reach here the block is already cleared, so just log success.
+            // Fully lift the block — Break the Law is a FREE counter, so the player still
+            // gets to play a real card this turn (see HandUIManager / AIPlayer).
+            ClearBlock();
             Debug.Log(player.playerName + " used Break the Law! Police countered!");
             if (UIManager.Instance != null)
                 UIManager.Instance.UpdateStatus(player.playerName + " used Break the Law! Police cancelled!");

@@ -17,12 +17,29 @@ public static class GameSettings
 {
     const string DifficultyKey = "skate_difficulty";
 
+    const string OpponentsKey = "skate_opponents";
+
     public static Difficulty Difficulty
     {
         get => (Difficulty)PlayerPrefs.GetInt(DifficultyKey, (int)Difficulty.Medium);
         set
         {
             PlayerPrefs.SetInt(DifficultyKey, (int)value);
+            PlayerPrefs.Save();
+        }
+    }
+
+    /// <summary>
+    /// How many AI skaters you play against: 1, 2 or 3 (default 3). Picked on the
+    /// MainMenu, read by GameManager when the Game scene loads. Choosing 1 gives you
+    /// a straight 1v1, which has its own repeat-turn rule.
+    /// </summary>
+    public static int Opponents
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetInt(OpponentsKey, 3), 1, 3);
+        set
+        {
+            PlayerPrefs.SetInt(OpponentsKey, Mathf.Clamp(value, 1, 3));
             PlayerPrefs.Save();
         }
     }

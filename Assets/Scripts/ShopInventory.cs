@@ -27,6 +27,7 @@ public static class ShopInventory
         PlayerPrefs.Save();
         OnChanged?.Invoke();
         AchievementManager.Instance?.OnShopPurchase();
+        GameAnalytics.ShopPurchase(item.id, item.price);
         return true;
     }
 

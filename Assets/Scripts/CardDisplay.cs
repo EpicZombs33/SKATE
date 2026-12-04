@@ -72,7 +72,8 @@ public class CardDisplay : MonoBehaviour
     static readonly Color White    = Color.white;
 
     // ── Per-trick accent colors (left badge, border tint) ────────────────
-    static Color TrickAccent(string name)
+    /// <summary>Public so the Wildcard picker can color its buttons to match the cards.</summary>
+    public static Color TrickAccent(string name)
     {
         switch (name)
         {
@@ -310,7 +311,7 @@ public class CardDisplay : MonoBehaviour
             case "Noseslide":      return "Slide on the nose of the board.";
             case "Nosegrind":      return "Grind on the front truck.";
             case "Tail Grab":      return "Grab the tail mid-air.";
-            case "Wildcard":       return "Matches ANY trick.";
+            case "Wildcard":       return "Lead it and call any trick. Or play it to match anything.";
             case "Work Zone":      return "Blocks the next player from a trick.";
             case "Granny Crossing":return "Next player loses their turn.";
             case "Grocery Cart":   return "Blocks the next TWO players.";

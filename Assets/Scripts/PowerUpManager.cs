@@ -199,11 +199,15 @@ public class PowerUpManager : MonoBehaviour
         return "POWER-UP!";
     }
 
+    string lastUsedId;
+
     void OnActivated()
     {
+        lastUsedId = pendingId;
         if (pendingId != null && TableJuice.Instance != null) TableJuice.Instance.PowerUpPop(0, pendingId, PopLabel(pendingId));
         if (pendingId != null) { usedThisGame[pendingId] = Used(pendingId) + 1; pendingId = null; }
         usedThisTurn = true;
+        if (lastUsedId != null) GameAnalytics.PowerUpUsed(lastUsedId);
         SoundManager.Instance?.PlayPowerUp();
         RefreshBar();
         FeedbackManager.Instance?.PowerUpUsed();

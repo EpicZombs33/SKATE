@@ -39,13 +39,15 @@ public class IAPManager : MonoBehaviour
     {
         try
         {
-            await UnityServices.InitializeAsync();
+            await UnityServicesBoot.Ready();      // shared with GameAnalytics — never init twice
 
             _store = UnityIAPServices.StoreController();
             _store.OnStoreDisconnected  += d => Debug.LogWarning("IAP store disconnected: " + d.message);
             _store.OnProductsFetched    += OnProductsFetched;
             _store.OnProductsFetchFailed += f => Debug.LogWarning("IAP products failed to load: " + f.FailureReason);
+            _store.OnStoreConnected     += () => Debug.Log("IAP store connected.");
             _store.OnPurchasesFetched   += o => { };   // pending ones arrive through OnPurchasePending
+            _store.OnPurchasesFetchFailed += f => Debug.LogWarning("IAP couldn't load past purchases: " + f.Message);
             _store.OnPurchasePending    += OnPurchasePending;
             _store.OnPurchaseFailed     += OnPurchaseFailed;
 

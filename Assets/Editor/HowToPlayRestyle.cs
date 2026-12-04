@@ -94,7 +94,7 @@ public static class HowToPlayRestyle
         Body(pages[1], "<b><color=#F2C232>1</color></b>  Drag a card onto the discard pile to play it, or tap <b>TAKE LETTER</b>.\n\n<b><color=#F2C232>2</color></b>  If a trick is active, match it (or play a Wildcard). Otherwise take a letter.\n\n<b><color=#F2C232>3</color></b>  Tap the draw pile to fill your hand back up, then press <b>END TURN</b>.", 8, 20, 144, 56);
 
         Header(pages[2], "TRICKS", "Ollie, Kickflip, grinds and more.");
-        Body(pages[2], "Play a trick and the next players must play the <b>SAME</b> trick or take a letter.\n\n<b><color=#F2C232>Wildcard</color></b>: matches ANY trick, and any trick matches it.\n\nDraw pile empty? The discard pile gets shuffled back in.", 8, 20, 144, 56);
+        Body(pages[2], "Play a trick and the next players must play the <b>SAME</b> trick or take a letter.\n\n<b><color=#F2C232>Wildcard</color></b>: lead it and YOU call the trick everyone has to match. Played against a trick, it matches anything.\n\nDraw pile empty? The discard pile gets shuffled back in.", 8, 20, 144, 56);
 
         Header(pages[3], "OBSTACLES", "Play one on the next player. Each hits differently.");
         Side(pages[3], "Police",         "Police",          "Blocked. Counter: Break the Law", 8, 18);

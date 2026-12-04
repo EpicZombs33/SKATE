@@ -106,6 +106,7 @@ public class AdsManager : MonoBehaviour
         _rewardedAd.Show((Reward reward) =>
         {
             Economy.Add(rewardAmount);
+            GameAnalytics.AdWatched();
             UIManager.Instance?.UpdateStatus("Ad reward: +" + rewardAmount + " " + Economy.TokenName + "!");
             Debug.Log("Ad reward granted: " + rewardAmount + " tokens.");
         });
