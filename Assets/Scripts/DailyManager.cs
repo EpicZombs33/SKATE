@@ -28,11 +28,11 @@ public class DailyManager : MonoBehaviour
 
     static readonly MissionDef[] AllMissions =
     {
-        new MissionDef { id="win_game",       title="Winner",       desc="Win a game",            goal=1, reward=60  },
-        new MissionDef { id="play_tricks",    title="Trick Artist", desc="Play 5 trick cards",    goal=5, reward=35  },
-        new MissionDef { id="play_obstacles", title="Blocker",      desc="Play 3 obstacle cards", goal=3, reward=40  },
-        new MissionDef { id="use_powerup",    title="Power Up",     desc="Use a power-up",        goal=1, reward=30  },
-        new MissionDef { id="recover",        title="Bounce Back",  desc="Recover a letter",      goal=1, reward=25  },
+        new MissionDef { id="win_game",       title="Winner",       desc="Win a game",            goal=1, reward=35  },
+        new MissionDef { id="play_tricks",    title="Trick Artist", desc="Play 5 trick cards",    goal=5, reward=20  },
+        new MissionDef { id="play_obstacles", title="Blocker",      desc="Play 3 obstacle cards", goal=3, reward=25  },
+        new MissionDef { id="use_powerup",    title="Power Up",     desc="Use a power-up",        goal=1, reward=20  },
+        new MissionDef { id="recover",        title="Bounce Back",  desc="Recover a letter",      goal=1, reward=15  },
     };
 
     const string KEY_LAST_LOGIN   = "daily_last_login";
@@ -97,9 +97,9 @@ public class DailyManager : MonoBehaviour
 
     int StreakReward(int streak)
     {
-        if (streak >= 7) return 50;
-        if (streak >= 3) return 30;
-        return 15;
+        if (streak >= 7) return 30;
+        if (streak >= 3) return 20;
+        return 10;
     }
 
     string[] PickMissions(string dateStr)

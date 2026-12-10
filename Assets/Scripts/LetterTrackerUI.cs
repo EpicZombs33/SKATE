@@ -64,19 +64,19 @@ public class LetterTrackerUI : MonoBehaviour
             {
                 if (aiAvatarImages[i] == null || players.Count <= i + 1) continue;
                 int a = players[i + 1].avatarIndex;
-                if (a >= 0 && a < avatarSprites.Length && avatarSprites[a] != null) aiAvatarImages[i].sprite = avatarSprites[a];
+                { var spr = AINames.AvatarSprite(a, avatarSprites); if (spr != null) aiAvatarImages[i].sprite = spr; }
             }
 
         if (playerAvatarImage != null && avatarSprites != null && players.Count > 0)
         {
             int a = players[0].avatarIndex;
-            if (a >= 0 && a < avatarSprites.Length && avatarSprites[a] != null) playerAvatarImage.sprite = avatarSprites[a];
+            { var spr = AINames.AvatarSprite(a, avatarSprites); if (spr != null) playerAvatarImage.sprite = spr; }
         }
 
         if (players.Count > 0 && playerLettersText != null)
             playerLettersText.text = playerTwoLines
-                ? "YOU\n" + GetLetterDisplay(players[0])
-                : "YOU: " + GetLetterDisplay(players[0]);
+                ? players[0].playerName.ToUpper() + "\n" + GetLetterDisplay(players[0])
+                : players[0].playerName.ToUpper() + ": " + GetLetterDisplay(players[0]);
 
         if (players.Count > 1 && ai1LettersText != null)
             ai1LettersText.text = GetLetterDisplay(players[1]);

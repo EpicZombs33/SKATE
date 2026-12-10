@@ -27,7 +27,7 @@ public class DailyNotifyDot : MonoBehaviour
         dot.SetActive(HasSomethingToClaim());
     }
 
-    static bool HasSomethingToClaim()
+    public static bool HasSomethingToClaim()   // public: ShopHub shows the same dot on SHOP / DAILY
     {
         DailyManager dm = DailyManager.Instance;
         if (dm == null) return false;

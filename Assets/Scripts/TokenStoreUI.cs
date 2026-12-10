@@ -29,6 +29,23 @@ public class TokenStoreUI : MonoBehaviour
     void OnEnable()  { Economy.OnCoinsChanged += OnCoins; IAPManager.OnStoreUpdated += OnStoreUpdated; }
     void OnDisable() { Economy.OnCoinsChanged -= OnCoins; IAPManager.OnStoreUpdated -= OnStoreUpdated; }
 
+    // The "watch an ad" row only used to refresh on a coin change or re-opening the panel,
+    // so the WAIT cooldown never flipped back to FREE on its own while the store sat open —
+    // it looked permanently stuck. Poll the ad's own readiness once a second and only
+    // rebuild the rows when it actually changes (no needless flicker while idle).
+    float adCheckTimer;
+    void Update()
+    {
+        if (panel == null || !panel.activeSelf) return;
+        adCheckTimer -= Time.unscaledDeltaTime;
+        if (adCheckTimer > 0f) return;
+        adCheckTimer = 1f;
+
+        // Always refresh once a second while the store is open -- not just when readiness
+        // flips -- so the WAIT countdown actually counts down instead of sitting frozen.
+        Build();
+    }
+
     // Prices loaded or a purchase finished: refresh the rows if the store is open.
     void OnStoreUpdated()
     {
@@ -113,17 +130,29 @@ public class TokenStoreUI : MonoBehaviour
     // The "watch an ad" row: same template as the packs, but the button plays a rewarded ad.
     void ConfigureAdRow(GameObject row)
     {
-        int amount = AdsManager.Instance != null ? AdsManager.Instance.rewardAmount : 150;
+        int amount = AdsManager.TokensPerAd;
         SetText(row, "Amount", amount + " " + Economy.TokenName);
         SetText(row, "Bonus", "WATCH AD");
         StyleCard(row, amount, adIcon, "WATCH AD", adRibbonColor);
 
         bool ready = AdsManager.Instance != null && AdsManager.Instance.IsReady();
 
+        // Tell "the ad hasn't loaded yet" apart from "you're on cooldown" apart from
+        // ready-to-watch -- a bare "WAIT" forever looked identical to actually stuck.
+        string label;
+        if (AdsManager.AdsLeftToday() <= 0) label = "DONE TODAY";
+        else if (ready) label = "FREE (" + AdsManager.AdsLeftToday() + " left)";
+        else if (AdsManager.Instance == null || !AdsManager.Instance.HasLoadedAd()) label = "LOADING";
+        else
+        {
+            float s = AdsManager.Instance.CooldownSecondsLeft();
+            label = s > 60f ? Mathf.CeilToInt(s / 60f) + "m" : Mathf.CeilToInt(s) + "s";
+        }
+
         Transform btnT = row.transform.Find("BuyButton");
         Button   btn = btnT != null ? btnT.GetComponent<Button>() : null;
         TMP_Text lbl = btnT != null ? btnT.GetComponentInChildren<TMP_Text>() : null;
-        if (lbl != null) lbl.text = ready ? "FREE" : "WAIT";
+        if (lbl != null) lbl.text = label;
         if (btn != null)
         {
             btn.onClick.RemoveAllListeners();

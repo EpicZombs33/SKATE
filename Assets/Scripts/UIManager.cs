@@ -68,7 +68,9 @@ public class UIManager : MonoBehaviour
         takeLetterButton.interactable = false;
 
         // In a 1v1, taking a letter doesn't end your turn — you can fight back with a trick.
-        if (GameManager.Instance.IsOneVOne())
+        if (tm.LastTakeRedealt)
+            UpdateStatus("Letter taken! You had no playable cards, so you got a new hand.");
+        else if (GameManager.Instance.IsOneVOne())
             UpdateStatus("Letter taken! It's 1v1 — you can still play a trick to fight back, or End Turn.");
         else
             UpdateStatus("Letter taken! Play a card or click End Turn.");
@@ -102,12 +104,13 @@ public class UIManager : MonoBehaviour
         if (isTurn)
         {
             SoundManager.Instance?.PlayTurnStart();
+            JuiceFX.YourTurn();
             HandUIManager.Instance.StartPlayerTurn();
 
             if (blocked)
-                UpdateStatus("You're blocked! Play a Special card or end your turn.");
+                UpdateStatus("You're blocked! Play a card that glows green, or end your turn.");
             else if (activeTrick != null)
-                UpdateStatus("Match the " + activeTrick.cardName + ", play a Special, or take a letter.");
+                UpdateStatus("Match the " + activeTrick.cardName + " or take a letter. Cards that glow green can be played.");
             else
                 UpdateStatus("Your turn! Play a card or use a Recovery.");
         }

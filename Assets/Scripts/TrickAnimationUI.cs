@@ -85,6 +85,10 @@ public class TrickAnimationUI : MonoBehaviour
         { "Tail Grab",    "tail grab"  },
     };
 
+    // When IsPlaying went true (unscaled). The watchdog in Update uses this.
+    float playStartedAt;
+    const float MaxPlaySeconds = 12f;   // raised with the slower playback
+
     CanvasGroup canvasGroup;
     TMP_Text    subLabel;                 // "YOU" / "RAD RHONDA" under the trick name
     RectTransform burst;                  // spinning rays behind the board
@@ -191,6 +195,26 @@ public class TrickAnimationUI : MonoBehaviour
     {
         if (burst != null && canvasGroup != null && canvasGroup.alpha > 0f)
             burst.Rotate(0f, 0f, -35f * Time.unscaledDeltaTime);
+
+        // WATCHDOG. IsPlaying gates BOTH playing a card and ending your turn, and both
+        // of those fail silently — so if an animation ever stops finishing, the player is
+        // locked out of their turn with no error and no way back. Nothing here is worth
+        // that, so force it closed instead of leaving someone stuck.
+        if (IsPlaying && Time.unscaledTime - playStartedAt > MaxPlaySeconds)
+        {
+            Debug.LogWarning("TrickAnimationUI: an animation ran past " + MaxPlaySeconds +
+                             "s and was force-closed. The turn has been unlocked.");
+            ForceFinish();
+        }
+    }
+
+    /// <summary>Clears the popup and unlocks the turn, whatever state the coroutine was in.</summary>
+    void ForceFinish()
+    {
+        StopAllCoroutines();
+        if (canvasGroup != null) canvasGroup.alpha = 0f;
+        RestoreStatus();
+        IsPlaying = false;
     }
 
     void Awake()
@@ -394,6 +418,9 @@ public class TrickAnimationUI : MonoBehaviour
         if (entry == null || entry.frames == null || entry.frames.Length == 0) return;
 
         string label = playerName.ToUpper() + "\n" + entry.trickName.ToUpper() + "!";
+        nextFx = Fx.Landed;                       // a trick animation only plays for a landed trick
+        nextPartsFolder = entry.folder;
+        nextGrind = trickName.ToLower().Contains("grind") || trickName == "Noseslide";   // 50-50, 5-0, Nosegrind, Noseslide
         RestoreStatus();
         StopAllCoroutines();
         StartCoroutine(RunFrames(entry.frames, label, entry.fps, preDelay,
@@ -409,6 +436,9 @@ public class TrickAnimationUI : MonoBehaviour
         Sprite[] frames = GetEventFrames(folderName);
         if (frames == null || frames.Length == 0) return;
 
+        nextFx = label != null && label.Contains("BAILED") ? Fx.Bailed : Fx.None;
+        nextGrind = false;
+        nextPartsFolder = folderName;
         RestoreStatus();
         StopAllCoroutines();
         StartCoroutine(RunFrames(frames, label, 12, pre,
@@ -443,9 +473,17 @@ public class TrickAnimationUI : MonoBehaviour
                           Sprite[] deckFrames  = null)
     {
         IsPlaying = true;
+        playStartedAt = Time.unscaledTime;
         canvasGroup.blocksRaycasts = false;
+        Fx fx = nextFx; bool grind = nextGrind;
+        nextFx = Fx.None; nextGrind = false;
+        ClearFx();
 
-        if (pre > 0f) yield return new WaitForSeconds(pre);
+        // Everything below runs on UNSCALED time on purpose. The pause menu, the
+        // achievement toast and the tutorial all set Time.timeScale to 0, and a scaled
+        // wait simply never completes while that's true — which used to leave IsPlaying
+        // stuck on and soft-lock the whole turn.
+        if (pre > 0f) yield return new WaitForSecondsRealtime(pre);
 
         // "RAD RHONDA\nKICKFLIP!" -> big gold "KICKFLIP!" with "RAD RHONDA" under it
         string who = "", what = label ?? "";
@@ -457,7 +495,7 @@ public class TrickAnimationUI : MonoBehaviour
         CenterBurst();
 
         // red burst for bad news (BLOCKED / MISSED), orange-gold for everything else
-        bool bad = what.Contains("BLOCKED") || what.Contains("MISSED");
+        bool bad = what.Contains("BLOCKED") || what.Contains("MISSED") || what.Contains("BAILED");
         if (burstImage != null) burstImage.color = bad ? new Color(1f, 0.35f, 0.35f) : Color.white;
 
         // the turn message would sit under the board — hide it until the popup is gone
@@ -469,7 +507,7 @@ public class TrickAnimationUI : MonoBehaviour
         float t = 0f;
         while (t < 1f)
         {
-            t += Time.deltaTime / 0.18f;
+            t += Time.unscaledDeltaTime / 0.18f;
             float k = Mathf.Clamp01(t);
             canvasGroup.alpha = k;
             float ease = 1f - (1f - k) * (1f - k);
@@ -500,7 +538,7 @@ public class TrickAnimationUI : MonoBehaviour
         {
             ShopItem wheels = ShopInventory.GetEquipped(ShopCategory.Wheels);
             wheelsOverlayImage.color   = wheels != null ? wheels.previewColor : Color.white;
-            wheelsOverlayImage.enabled = wheelsFrames != null && wheelsFrames.Length > 0;
+            wheelsOverlayImage.enabled = false;     // replaced by the WheelsTint / TrucksTint layers (shop colors)
         }
         // Deck DESIGN overlay — the player's equipped graphic, true-color, on top of the deck
         if (deckDesignImage != null)
@@ -509,12 +547,24 @@ public class TrickAnimationUI : MonoBehaviour
             deckDesignImage.enabled = deckFrames != null && deckFrames.Length > 0;
         }
 
+        // Shop wheels + trucks colors on top of the board (pixel board tricks only)
+        Sprite[] wheelParts, truckParts;
+        bool showWheels, showTrucks;
+        SetupParts(frames.Length, out wheelParts, out truckParts, out showWheels, out showTrucks);
+
         // Play frames — all layers in sync
-        float frameDuration = 1f / Mathf.Max(1, fps);
+        float frameDuration = SlowDown / Mathf.Max(1, fps);   // a bit slower so tricks are easier to watch
         int fi = 0;
+        int dustAt  = Mathf.Max(0, Mathf.RoundToInt(frames.Length * 0.55f));   // when the skater hits the ground
+        int sparkAt = Mathf.Max(0, Mathf.RoundToInt(frames.Length * 0.35f));   // while the board is on the rail
         foreach (Sprite frame in frames)
         {
+            if (fx == Fx.Bailed && fi == dustAt) SpawnFx("dust", 5, new Vector2(0f, -0.38f), 2.2f, 14);
+            if (fx == Fx.Landed && grind && (fi == sparkAt || fi == sparkAt + 3))
+                SpawnFx("spark", 5, new Vector2(0.06f * (fi - sparkAt), -0.3f), 1.6f, 16);
             if (characterImage != null) characterImage.sprite = frame;
+            if (showWheels && fi < wheelParts.Length) wheelsTint.sprite = wheelParts[fi];
+            if (showTrucks && fi < truckParts.Length) trucksTint.sprite = truckParts[fi];
             if (boardOverlayImage  != null && boardFrames  != null && fi < boardFrames.Length)
                 boardOverlayImage.sprite  = boardFrames[fi];
             if (wheelsOverlayImage != null && wheelsFrames != null && fi < wheelsFrames.Length)
@@ -522,22 +572,171 @@ public class TrickAnimationUI : MonoBehaviour
             if (deckDesignImage    != null && deckFrames   != null && fi < deckFrames.Length)
                 deckDesignImage.sprite    = deckFrames[fi];
             fi++;
-            yield return new WaitForSeconds(frameDuration);
+            yield return new WaitForSecondsRealtime(frameDuration);
         }
 
-        yield return new WaitForSeconds(holdAfterAnimation);
+        if (fx != Fx.None) SpawnStamp(fx == Fx.Landed ? "stamp_landed" : "stamp_bailed");
+        yield return new WaitForSecondsRealtime(Mathf.Max(holdAfterAnimation, MinHold) + (fx != Fx.None ? 0.45f : 0f));
 
         // Fade out
         t = 0f;
         while (t < 1f)
         {
-            t += Time.deltaTime / fadeTime;
+            t += Time.unscaledDeltaTime / fadeTime;
             canvasGroup.alpha = 1f - Mathf.Clamp01(t);
             yield return null;
         }
 
         canvasGroup.alpha = 0f;
+        ClearFx();
         RestoreStatus();
         IsPlaying = false;
+    }
+
+    // ═════════════════ LANDED! / BAILED! stamps, bail dust, grind sparks ═════════════════
+    // Pixel art in Resources/FX. Everything spawned here is a child of the popup, so it fades
+    // with it, and ClearFx removes leftovers when a new animation interrupts the old one.
+    // ═════════════════ shop WHEELS + TRUCKS colors ═════════════════
+    // Resources/SkaterWheels/<trick>/ and Resources/SkaterTrucks/<trick>/ hold white masks of
+    // just the wheels / trucks, frame for frame with the board sheets. They're drawn on top of
+    // the board, tinted with the equipped color. The free default (Classic) shows the original art.
+    Image wheelsTint, trucksTint;
+    string nextPartsFolder;
+    readonly Dictionary<string, Sprite[]> partsCache = new Dictionary<string, Sprite[]>();
+
+    Sprite[] Parts(string kind, string folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return null;
+        string key = kind + "/" + folder;
+        if (!partsCache.TryGetValue(key, out Sprite[] s))
+        {
+            s = TryBoardFolder(key);
+            partsCache[key] = s;
+        }
+        return s;
+    }
+
+    Image MakeTint(string name)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(characterImage.transform, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        var img = go.GetComponent<Image>();
+        img.raycastTarget = false;
+        img.preserveAspect = characterImage.preserveAspect;
+        img.enabled = false;
+        return img;
+    }
+
+    void SetupParts(int frameCount, out Sprite[] wheels, out Sprite[] trucks, out bool showW, out bool showT)
+    {
+        string folder = nextPartsFolder;
+        nextPartsFolder = null;
+        wheels = Parts("SkaterWheels", folder);
+        trucks = Parts("SkaterTrucks", folder);
+        showW = showT = false;
+        if (characterImage == null) return;
+        if (wheelsTint == null) wheelsTint = MakeTint("WheelsTint");
+        if (trucksTint == null) trucksTint = MakeTint("TrucksTint");
+
+        ShopItem w = ShopInventory.GetEquipped(ShopCategory.Wheels);
+        ShopItem t = ShopInventory.GetEquipped(ShopCategory.Trucks);
+        showW = w != null && w.price > 0 && wheels != null && wheels.Length == frameCount;
+        showT = t != null && t.price > 0 && trucks != null && trucks.Length == frameCount;
+        wheelsTint.enabled = showW;
+        trucksTint.enabled = showT;
+        if (showW) wheelsTint.color = w.previewColor;
+        if (showT) trucksTint.color = t.previewColor;
+    }
+
+    const float SlowDown = 1.4f;     // frames play 40% slower than the clip's fps
+    const float MinHold  = 0.9f;     // the last frame stays up at least this long
+
+    enum Fx { None, Landed, Bailed }
+    Fx nextFx = Fx.None;
+    bool nextGrind;
+    readonly List<GameObject> fxObjects = new List<GameObject>();
+    readonly Dictionary<string, Sprite[]> fxCache = new Dictionary<string, Sprite[]>();
+
+    void ClearFx()
+    {
+        foreach (var g in fxObjects) if (g != null) Destroy(g);
+        fxObjects.Clear();
+    }
+
+    Sprite[] FxFrames(string baseName, int count)
+    {
+        if (fxCache.TryGetValue(baseName, out var cached)) return cached;
+        var list = new List<Sprite>();
+        if (count <= 1) { var s = Resources.Load<Sprite>("FX/" + baseName); if (s != null) list.Add(s); }
+        else for (int i = 0; i < count; i++) { var s = Resources.Load<Sprite>("FX/" + baseName + "_" + i); if (s != null) list.Add(s); }
+        var arr = list.ToArray();
+        fxCache[baseName] = arr;
+        return arr;
+    }
+
+    // Size/position relative to the skater picture, so it fits whatever size the popup is.
+    Image NewFxImage(string name, Sprite sprite, Vector2 offsetFrac, float widthFrac)
+    {
+        if (characterImage == null || sprite == null) return null;
+        RectTransform ch = characterImage.rectTransform;
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(ch.parent, false);
+        go.transform.SetAsLastSibling();
+        var img = go.GetComponent<Image>();
+        img.sprite = sprite; img.raycastTarget = false; img.preserveAspect = true;
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = ch.anchorMin == ch.anchorMax ? ch.anchorMin : new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        Vector2 size = ch.rect.size;
+        float w = size.x * widthFrac * 0.5f;
+        rt.sizeDelta = new Vector2(w, w * sprite.rect.height / Mathf.Max(1f, sprite.rect.width));
+        rt.anchoredPosition = ch.anchoredPosition + new Vector2(size.x * offsetFrac.x, size.y * offsetFrac.y);
+        fxObjects.Add(go);
+        return img;
+    }
+
+    void SpawnFx(string baseName, int count, Vector2 offsetFrac, float widthFrac, int fps)
+    {
+        Sprite[] f = FxFrames(baseName, count);
+        if (f.Length == 0) return;
+        Image img = NewFxImage(baseName, f[0], offsetFrac, widthFrac);
+        if (img != null) StartCoroutine(PlayFx(img, f, fps));
+    }
+
+    IEnumerator PlayFx(Image img, Sprite[] f, int fps)
+    {
+        for (int i = 0; i < f.Length && img != null; i++)
+        {
+            img.sprite = f[i];
+            yield return new WaitForSecondsRealtime(1f / fps);
+        }
+        if (img != null) { fxObjects.Remove(img.gameObject); Destroy(img.gameObject); }
+    }
+
+    void SpawnStamp(string name)
+    {
+        Sprite[] f = FxFrames(name, 1);
+        if (f.Length == 0) return;
+        Image img = NewFxImage(name, f[0], new Vector2(0.18f, -0.22f), 1.5f);
+        if (img == null) return;
+        img.rectTransform.localRotation = Quaternion.Euler(0, 0, Random.Range(-12f, -5f));
+        StartCoroutine(SlamStamp(img.rectTransform));
+    }
+
+    IEnumerator SlamStamp(RectTransform rt)
+    {
+        float t = 0f;
+        while (t < 1f && rt != null)
+        {
+            t += Time.unscaledDeltaTime / 0.14f;
+            rt.localScale = Vector3.one * Mathf.Lerp(2.6f, 1f, Mathf.Clamp01(t));
+            yield return null;
+        }
+        if (rt != null) rt.localScale = Vector3.one;
+        JuiceFX.StampHit();
+        if (rt != null && rt.name == "stamp_landed") SoundManager.Instance?.PlayLandSound();   // Resources/SFX/trick_land, if added
     }
 }

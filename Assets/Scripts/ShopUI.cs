@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -10,6 +11,11 @@ using TMPro;
 /// </summary>
 public class ShopUI : MonoBehaviour
 {
+    // Guards every buy button (power-ups and regular items) against a fast double-tap
+    // registering as two purchases before the row rebuilds with a fresh button.
+    static float lastBuyClickTime = -999f;
+    const float BuyClickCooldown = 0.4f;
+
     [Header("References")]
     public GameObject panel;
     public Transform  contentParent;   // ScrollView > Viewport > Content
@@ -93,7 +99,8 @@ public class ShopUI : MonoBehaviour
             Destroy(child);
         }
 
-        foreach (ShopItem item in ShopCatalog.All)
+        // cheapest first (free items lead); same price keeps the catalog order
+        foreach (ShopItem item in System.Linq.Enumerable.OrderBy(ShopCatalog.All, it => it.price))
         {
             if (item.category != currentCategory) continue;   // only the active tab's items
             GameObject row = Instantiate(entryPrefab, contentParent);
@@ -129,7 +136,19 @@ public class ShopUI : MonoBehaviour
             ShopItem c = item;
             btn.onClick.AddListener(() =>
             {
-                if (ShopInventory.BuyConsumable(c)) { UpdateCoinText(); Build(); }
+                // A fast double-tap can land two clicks before Build() rebuilds this
+                // row with a fresh button, buying (and spending coins on) the item twice.
+                if (Time.unscaledTime - lastBuyClickTime < BuyClickCooldown) return;
+                lastBuyClickTime = Time.unscaledTime;
+                if (ShopInventory.BuyConsumable(c))
+                {
+                    UpdateCoinText();
+                    // Power-ups don't equip, so without this there's no confirmation at
+                    // all beyond a small "x2" in the row -- easy to not notice and buy
+                    // more than you meant to.
+                    ShowPurchaseToast("Bought " + c.displayName + "!\nYou now have " + ShopInventory.GetCount(c.id) + ".");
+                    Build();
+                }
             });
             return;
         }
@@ -162,6 +181,8 @@ public class ShopUI : MonoBehaviour
             ShopItem captured = item;
             btn.onClick.AddListener(() =>
             {
+                if (Time.unscaledTime - lastBuyClickTime < BuyClickCooldown) return;
+                lastBuyClickTime = Time.unscaledTime;
                 if (ShopInventory.Buy(captured))
                 {
                     ShopInventory.Equip(captured);   // auto-equip what you just bought
@@ -170,6 +191,62 @@ public class ShopUI : MonoBehaviour
                 }
             });
         }
+    }
+
+    // ── purchase confirmation toast (power-ups) ──
+    GameObject toastObj;
+    TMP_Text   toastText;
+    Coroutine  toastRoutine;
+
+    void EnsureToast()
+    {
+        if (toastObj != null) return;
+        toastObj = new GameObject("PurchaseToast", typeof(RectTransform), typeof(Image));
+        toastObj.transform.SetParent(panel.transform, false);
+        var img = toastObj.GetComponent<Image>();
+        img.color = new Color(0.05f, 0.05f, 0.08f, 0.97f);
+        var rt = (RectTransform)toastObj.transform;
+        // Proportional to the panel instead of a fixed pixel width -- a fixed 620px box
+        // could run past the edges of the screen on a narrower phone. This always stays
+        // within the panel no matter how wide the panel itself ends up being.
+        rt.anchorMin = new Vector2(0.08f, 0.40f);
+        rt.anchorMax = new Vector2(0.92f, 0.60f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        rt.anchoredPosition = Vector2.zero;
+
+        var txtGO = new GameObject("Text", typeof(RectTransform));
+        txtGO.transform.SetParent(toastObj.transform, false);
+        var txtRt = (RectTransform)txtGO.transform;
+        txtRt.anchorMin = Vector2.zero; txtRt.anchorMax = Vector2.one;
+        txtRt.offsetMin = new Vector2(24, 12); txtRt.offsetMax = new Vector2(-24, -12);
+        toastText = txtGO.AddComponent<TextMeshProUGUI>();
+        toastText.alignment = TextAlignmentOptions.Center;
+        toastText.enableAutoSizing = true;
+        toastText.fontSizeMin = 24;
+        toastText.fontSizeMax = 38;
+        toastText.color = Color.white;
+        toastText.fontStyle = FontStyles.Bold;
+        toastText.outlineWidth = 0.2f;
+        toastText.outlineColor = new Color32(0, 0, 0, 255);
+
+        toastObj.SetActive(false);
+    }
+
+    void ShowPurchaseToast(string message)
+    {
+        EnsureToast();
+        toastText.text = message;
+        toastObj.transform.SetAsLastSibling();
+        toastObj.SetActive(true);
+        if (toastRoutine != null) StopCoroutine(toastRoutine);
+        toastRoutine = StartCoroutine(HideToastAfterDelay());
+    }
+
+    IEnumerator HideToastAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(1.6f);
+        if (toastObj != null) toastObj.SetActive(false);
     }
 
     // ── small helpers ──

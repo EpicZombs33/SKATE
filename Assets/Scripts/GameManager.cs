@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -43,6 +44,7 @@ public class GameManager : MonoBehaviour
     {
         SetupGame();
         AchievementManager.Instance?.OnGameStart();
+        PlayerProfile.OnMatchStart();
         matchStartTime = Time.time;
         GameAnalytics.Begin();
         GameAnalytics.MatchStart(GameSettings.Difficulty.ToString());
@@ -50,17 +52,24 @@ public class GameManager : MonoBehaviour
 
     void SetupGame()
     {
-        var you = new Player("You");
+        var you = new Player(PlayerProfile.DisplayName);   // your name from the Profile screen ("You" if none)
         players.Add(you);
         // 1-3 AIs (your pick on the main menu) with random skater nicknames and avatars,
         // plus your own avatar — all different.
         int aiCount = GameSettings.Opponents;
-        var names   = AINames.PickDifferent(AINames.Nicknames.Length, aiCount);
-        var avatars = AINames.PickDifferent(AINames.Avatars.Length, aiCount + 1);
+        // You play as the skater picked on the Profile screen; the AIs get different ones.
+        int mine = PlayerProfile.Skater;
+        var avatars = AINames.PickDifferent(AINames.Avatars.Length, AINames.Avatars.Length);
+        avatars.Remove(mine);
+        avatars = avatars.GetRange(0, aiCount);
+        avatars.Add(mine);
         you.avatarIndex = avatars[aiCount];
+        var usedNames = new List<string> { you.playerName };
         for (int i = 0; i < aiCount; i++)
         {
-            var ai = new Player(AINames.Nicknames[names[i]], true);
+            string aiName = AINames.NameFor(avatars[i], usedNames);   // girls get girl/neutral names, guys guy/neutral
+            usedNames.Add(aiName);
+            var ai = new Player(aiName, true);
             ai.avatarIndex = avatars[i];
             players.Add(ai);
         }
@@ -78,6 +87,12 @@ public class GameManager : MonoBehaviour
                 DrawCard(p);
 
         DealSpecialCards();
+
+        // Tour twist: you start the match with letters already.
+        if (TourData.IsActive)
+            for (int i = 0; i < TourData.Active.startLetters; i++)
+                you.lettersObtained.Add("SKATE".Substring(i, 1));
+        tourStartLetters = you.lettersObtained.Count;
 
         SoundManager.Instance?.PlayGameStart();
 
@@ -343,7 +358,14 @@ public class GameManager : MonoBehaviour
         Player current = GetCurrentPlayer();
         Debug.Log("It is now " + current.playerName + "'s turn.");
 
+        // A Peek reveal (TableJuice.SayUntilCleared) stays open for the rest of the turn
+        // that used it -- the turn is now over, so close it out here.
+        if (TableJuice.Instance != null) TableJuice.Instance.ClearAllHeldBubbles();
+
         if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+        // Refresh the hand right away so the "you can play this" glow turns off the instant
+        // it's no longer your turn (it was staying lit through the whole AI turn before).
+        if (HandUIManager.Instance != null) HandUIManager.Instance.RefreshHand();
 
         // Walking into an active obstacle — show this player hitting it
         if (turnManager.IsNextPlayerBlocked() && TrickAnimationUI.Instance != null)
@@ -463,34 +485,103 @@ public class GameManager : MonoBehaviour
             Economy.Add(coins);
             Debug.Log("You finished place " + place + " — earned " + coins + " coins. Balance: " + Economy.Coins);
 
-            if (TrickAnimationUI.Instance != null)
-                TrickAnimationUI.Instance.PlayEvent("victory", winner.ToUpper() + "\nWINS!");
-
-            FeedbackManager.Instance?.Win();
-
-            if (AchievementManager.Instance != null)
-            {
-                AchievementManager.Instance.OnGameEnd(active[0]);
-                AchievementManager.Instance.CheckVeteran();
-            }
-
-            if (UIManager.Instance != null)
-            {
-                bool humanWon = active[0] == players[0];
-                if (humanWon) SoundManager.Instance?.PlayWin();
-                else          SoundManager.Instance?.PlayLose();
-
-                UIManager.Instance.UpdateStatus(winner + " WINS!");
-                UIManager.Instance.SetPlayerTurn(false);
-
-                if (MenuManager.Instance != null)
-                    MenuManager.Instance.ShowGameOver(humanWon, winner, place, coins);
-                else
-                    UIManager.Instance.ShowRestartButton();
-            }
-
-            if (LetterTrackerUI.Instance != null)
-                LetterTrackerUI.Instance.UpdateLetters();
+            StartCoroutine(RevealWinner(winnerP, winner, place, coins));
         }
+    }
+
+    // The winning card's own animation (the AI's trick, or yours) is kicked off by the
+    // caller right after this method returns, so we wait a frame and let it actually
+    // play before showing "victory" and cutting to the Game Over screen. Without this,
+    // the Game Over panel slams over the screen in the same frame and you never see
+    // what the final play even was.
+    int tourStartLetters;
+
+    /// <summary>True once the win/lose screen is actually up (after the final animations).
+    /// AchievementToast waits for this before replaying this game's achievements.</summary>
+    public bool ResultsShown { get; private set; }
+
+    IEnumerator RevealWinner(Player winnerP, string winner, int place, int coins)
+    {
+        yield return null;
+
+        float waited = 0f;
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying && waited < 6f)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (TrickAnimationUI.Instance != null)
+        {
+            TrickAnimationUI.Instance.PlayEvent("victory", winner.ToUpper() + "\nWINS!");
+            waited = 0f;
+            while (TrickAnimationUI.Instance.IsPlaying && waited < 4f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
+        FeedbackManager.Instance?.Win();
+
+        if (UIManager.Instance != null)
+        {
+            bool humanWon = winnerP == players[0];
+            if (humanWon) SoundManager.Instance?.PlayWin();
+            else          SoundManager.Instance?.PlayLose();
+            JuiceFX.GameOver(humanWon);
+
+            UIManager.Instance.UpdateStatus(winner + " WINS!");
+            UIManager.Instance.SetPlayerTurn(false);
+
+            if (MenuManager.Instance != null)
+                MenuManager.Instance.ShowGameOver(humanWon, winner, place, coins);
+            else
+                UIManager.Instance.ShowRestartButton();
+            ResultsShown = true;
+        }
+
+        if (LetterTrackerUI.Instance != null)
+            LetterTrackerUI.Instance.UpdateLetters();
+
+        // Achievements unlock AFTER the win/lose screen is opened (same frame, no wait), so
+        // their banners land on top of it instead of playing over the table first. No delay on
+        // purpose: leaving the screen quickly must not skip the win count / unlocks.
+        if (AchievementManager.Instance != null)
+        {
+            AchievementManager.Instance.OnGameEnd(winnerP);
+            AchievementManager.Instance.CheckVeteran();
+        }
+
+        // Tour: save stars, pay first-clear rewards, and show a banner over the results.
+        int newTourStars = 0;
+        if (TourData.IsActive)
+        {
+            TourData.Level lvl = TourData.Active;
+            int num = TourData.ActiveIndex + 1;
+            int taken = Mathf.Max(0, players[0].lettersObtained.Count - tourStartLetters);
+            int starsBefore = TourData.GetStars(TourData.ActiveIndex);
+            TourData.Result r = TourData.Finish(winnerP == players[0], taken);
+            if (r.won) newTourStars = Mathf.Max(0, r.stars - starsBefore);
+            if (r.won)
+            {
+                string desc = r.stars + " of 3 stars";
+                if (r.firstClear)
+                    desc += "\nReward: " + TourData.RewardText(lvl);
+                if (r.firstThreeStar)
+                    desc += "\n3-star bonus: +" + TourData.ThreeStarBonus + " " + Economy.TokenName;
+                AchievementToast.Show("Level " + num + ": " + lvl.name, desc, r.tokensPaid, "TOUR LEVEL CLEARED!");
+            }
+            else
+            {
+                AchievementToast.Show("Level " + num + ": " + lvl.name,
+                                      "Not this time. Win the match to earn stars.", 0, "TOUR");
+            }
+        }
+
+        // Profile: XP for the match, level-up rewards and LEVEL UP! banners.
+        PlayerProfile.MatchXp mx = PlayerProfile.OnMatchEnd(winnerP == players[0], newTourStars);
+        XpResultsUI.Show(mx);
+        ImpossibleUnlock.CheckEarned();   // banner the first time Level 15 + 10 Hard wins are reached       // "LEVEL 3   +125 XP" + filling bar under the token pill
     }
 }

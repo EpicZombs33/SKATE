@@ -30,6 +30,18 @@ public class TutorialManager : MonoBehaviour
 
     public static TutorialManager Instance;
 
+    /// <summary>True while the first-game tutorial is still set to run.</summary>
+    public static bool IsOn => PlayerPrefs.GetInt(DoneKey, 0) == 0;
+
+    /// <summary>Settings OFF: skip the tutorial and the one-time tips.</summary>
+    public static void TurnOff()
+    {
+        PlayerPrefs.SetInt(DoneKey, 1);
+        PlayerPrefs.DeleteKey(StepKey);
+        foreach (string id in new[] { "police", "letter", "one", "powerups" }) PlayerPrefs.SetInt(TipKey + id, 1);
+        PlayerPrefs.Save();
+    }
+
     public static void ResetTutorial()
     {
         PlayerPrefs.DeleteKey(DoneKey);
@@ -555,7 +567,7 @@ public class TutorialManager : MonoBehaviour
 
     static bool HasPowerUps()
     {
-        foreach (string id in new[] { "pu_draw", "pu_reroll", "pu_peek", "pu_skip", "pu_shield", "pu_hand" })
+        foreach (string id in new[] { "pu_draw", "pu_reroll", "pu_peek", "pu_skip", "pu_shield", "pu_hand", "pu_wax" })
             if (ShopInventory.GetCount(id) > 0) return true;
         return false;
     }

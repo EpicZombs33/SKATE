@@ -28,8 +28,10 @@ public class DeckManager
         foreach (string trick in TrickNames)
             AddCards(trick, CardType.Trick, "", 0, "", 10);
 
-        // Wildcard — rare trick that matches ANY active trick (and any trick matches it)
-        AddCards("Wildcard",    CardType.Trick, "", 0, "", 6);
+        // Wildcard — matches ANY active trick (and any trick matches it).
+        // More of them on easier difficulties: testers found matching too hard (with 6 you
+        // could only match ~44% of the time). Easy ~57%, Medium ~54%, Hard ~49%, Impossible ~44%.
+        AddCards("Wildcard",    CardType.Trick, "", 0, "", WildcardCount());
 
         // --- OBSTACLE CARDS (24 total) — each blocks the next player from playing a trick ---
         AddCards("Work Zone",       CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 6);
@@ -66,6 +68,17 @@ public class DeckManager
     }
 
     // Adds 'count' identical copies of a card to the draw deck.
+    static int WildcardCount()
+    {
+        switch (GameSettings.Difficulty)
+        {
+            case Difficulty.Easy:       return 14;
+            case Difficulty.Medium:     return 12;
+            case Difficulty.Hard:       return 9;
+            default:                    return 6;    // Impossible: unchanged
+        }
+    }
+
     void AddCards(string name, CardType type, string desc, int recovery, string required, int count)
     {
         AddTo(deck, name, type, desc, recovery, required, count);

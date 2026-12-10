@@ -38,7 +38,44 @@ public class SettingsUI : MonoBehaviour
         resetArmed = false;
         RefreshLabels();
         UpdateResetLabel();
+        ShowVersion();
+        EnsureVibrationButton();
+        UpdateTutorialLabel();
         if (openButton != null) openButton.SetActive(false);
+    }
+
+    GameObject versionLabel;
+
+    /// <summary>
+    /// Small dim build number along the bottom of the panel, e.g. "v0.2.0 (8)".
+    /// Application.version alone is the same string for every upload, so during the beta
+    /// this is the only way a tester can tell you which build they're actually running.
+    /// Built in code, so there's nothing to wire up in either scene.
+    /// </summary>
+    void ShowVersion()
+    {
+        if (versionLabel != null || panel == null) return;
+
+        RectTransform parent = panel.GetComponent<RectTransform>();
+        if (parent == null) return;
+
+        TMP_Text sample = panel.GetComponentInChildren<TMP_Text>(true);
+
+        versionLabel = new GameObject("VersionLabel", typeof(RectTransform));
+        var rt = (RectTransform)versionLabel.transform;
+        rt.SetParent(parent, false);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 14f);
+        rt.sizeDelta = new Vector2(700f, 40f);
+
+        var t = versionLabel.AddComponent<TextMeshProUGUI>();
+        t.text              = "v" + BuildInfo.Full;
+        t.fontSize          = 26;
+        t.color             = new Color(0.52f, 0.55f, 0.63f);
+        t.alignment         = TextAlignmentOptions.Center;
+        t.textWrappingMode  = TextWrappingModes.NoWrap;
+        t.raycastTarget     = false;
+        if (sample != null) { t.font = sample.font; t.fontMaterial = sample.fontMaterial; }
     }
 
     public void Close()
@@ -69,17 +106,77 @@ public class SettingsUI : MonoBehaviour
             if (bars[i] != null) bars[i].color = i < lit ? barOnColor : barOffColor;
     }
 
+    // ── Vibration on/off ──────────────────────────────────────────
+    // A copy of the REPLAY TUTORIAL button, added to the bottom row (Credits / Replay /
+    // Delete Data) which is narrowed to fit four. Built in code — nothing to wire up.
+    TMP_Text vibrationLabel;
+
+    void EnsureVibrationButton()
+    {
+        if (vibrationLabel != null || panel == null) return;
+        Transform replay = FindDeep(panel.transform, "ReplayTutorialButton");
+        if (replay == null) return;
+        Transform row = replay.parent;
+        Transform credits = row.Find("CreditsButton");
+        Transform reset   = row.Find("ResetButton");
+
+        GameObject vib = Instantiate(replay.gameObject, row);
+        vib.name = "VibrationButton";
+        var b = vib.GetComponent<UnityEngine.UI.Button>();
+        if (b != null)
+        {
+            b.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            b.onClick.AddListener(() =>
+            {
+                JuiceFX.VibrationOn = !JuiceFX.VibrationOn;
+                if (JuiceFX.VibrationOn) Lofelt.NiceVibrations.HapticPatterns.PlayPreset(Lofelt.NiceVibrations.HapticPatterns.PresetType.MediumImpact);
+                UpdateVibrationLabel();
+            });
+        }
+        vibrationLabel = vib.GetComponentInChildren<TMP_Text>(true);
+
+        // four across: Credits, Replay, Vibration, Delete Data
+        Transform[] order = { credits, replay, vib.transform, reset };
+        for (int i = 0; i < order.Length; i++)
+        {
+            var rt = order[i] as RectTransform;
+            if (rt == null) continue;
+            rt.anchoredPosition = new Vector2(-600f + i * 400f, rt.anchoredPosition.y);
+            rt.sizeDelta = new Vector2(360f, rt.sizeDelta.y);
+        }
+        UpdateVibrationLabel();
+    }
+
+    void UpdateVibrationLabel()
+    {
+        if (vibrationLabel == null) return;
+        vibrationLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        vibrationLabel.text = JuiceFX.VibrationOn ? "VIBRATE: ON" : "VIBRATE: OFF";
+    }
+
+    static Transform FindDeep(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        foreach (Transform c in t) { var f = FindDeep(c, name); if (f != null) return f; }
+        return null;
+    }
+
     string Pct(float v) => Mathf.RoundToInt(Mathf.Clamp01(v) * 100f) + "%";
 
-    // ── Replay the first-game tutorial (and the one-time tips) next game ──
+    // ── Tutorial on/off: ON replays the first-game tutorial (and the one-time tips) next game,
+    //    OFF skips them. The button flips between the two. ──
     public void OnReplayTutorialClicked()
     {
-        TutorialManager.ResetTutorial();
-        if (replayLabel != null)
-        {
-            replayLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            replayLabel.text = "TUTORIAL ON";
-        }
+        if (TutorialManager.IsOn) TutorialManager.TurnOff();
+        else                      TutorialManager.ResetTutorial();
+        UpdateTutorialLabel();
+    }
+
+    void UpdateTutorialLabel()
+    {
+        if (replayLabel == null) return;
+        replayLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+        replayLabel.text = TutorialManager.IsOn ? "TUTORIAL: ON" : "TUTORIAL: OFF";
     }
 
     // ── Open the privacy policy in the phone's browser (Google requires a link inside the app) ──

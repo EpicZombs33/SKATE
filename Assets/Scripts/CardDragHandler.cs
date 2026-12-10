@@ -28,6 +28,7 @@ public class CardDragHandler : MonoBehaviour,
     Transform originalParent;
     int       originalIndex;
     Vector2   originalPos;
+    Quaternion originalRot;
     bool      cardWasPlayed;   // true once the play was accepted by HandUIManager
     bool      dragging;        // between OnBeginDrag and OnEndDrag
     float     strandedTime;    // how long the card has sat on the drag layer with no drag going on
@@ -60,6 +61,7 @@ public class CardDragHandler : MonoBehaviour,
         originalParent = transform.parent;
         originalIndex  = transform.GetSiblingIndex();
         originalPos    = rt.anchoredPosition;
+        originalRot    = rt.localRotation;
 
         // Move onto drag layer — renders above all other UI
         EnsureDragLayer();
@@ -94,6 +96,7 @@ public class CardDragHandler : MonoBehaviour,
     public void OnEndDrag(PointerEventData e)
     {
         dragging = false;
+        CardHoverEffect.ClearTouchHovers();   // neighbours the finger slid over shouldn't stay popped up
         CardDropZone.HighlightAll(false);
 
         canvasGroup.alpha          = 1f;
@@ -120,6 +123,7 @@ public class CardDragHandler : MonoBehaviour,
         transform.SetParent(originalParent, worldPositionStays: false);
         transform.SetSiblingIndex(originalIndex);
         rt.anchoredPosition = originalPos;
+        rt.localRotation = originalRot;
 
         if (hoverEffect != null) hoverEffect.enabled = true;
     }
@@ -141,6 +145,7 @@ public class CardDragHandler : MonoBehaviour,
         transform.SetParent(originalParent, worldPositionStays: false);
         transform.SetSiblingIndex(Mathf.Min(originalIndex, originalParent.childCount - 1));
         rt.anchoredPosition = originalPos;
+        rt.localRotation = originalRot;
     }
 
     // If the card gets switched off mid-drag (no OnEndDrag), make sure the safety net can run.

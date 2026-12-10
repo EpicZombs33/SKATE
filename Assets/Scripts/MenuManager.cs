@@ -66,6 +66,7 @@ public class MenuManager : MonoBehaviour
     public void PlayGame()
     {
         // If a difficulty chooser exists, show it first; otherwise just start.
+        TourData.ActiveIndex = -1;   // a normal game, not the Tour
         if (difficultyPanel != null) { OpenDifficulty(); return; }
         SceneManager.LoadScene(gameSceneName);
     }
@@ -111,11 +112,21 @@ public class MenuManager : MonoBehaviour
         if (opponentRow != null || difficultyPanel == null) return;
 
         RectTransform parent = opponentRowParent;
-        if (parent == null)
+        RectTransform back = null;
+        foreach (Transform t in difficultyPanel.GetComponentsInChildren<Transform>(true))
+            if (t.name == "DifficultyBackButton") { back = (RectTransform)t; break; }
+        // Sit in the same container as the BACK button so the safe-area inset applies.
+        if (parent == null && back != null) parent = (RectTransform)back.parent;
+
+        // BACK: left side of the safe area, level with the SELECT DIFFICULTY title.
+        if (back != null)
         {
-            // Sit in the same container as the BACK button so the safe-area inset applies.
-            foreach (Transform t in difficultyPanel.GetComponentsInChildren<Transform>(true))
-                if (t.name == "DifficultyBackButton") { parent = (RectTransform)t.parent; break; }
+            float titleY = 0.865f;                          // middle of the title's band (0.78 - 0.95)
+            Transform title = back.parent != null ? back.parent.Find("DifficultyTitle") : null;
+            if (title is RectTransform trt) titleY = (trt.anchorMin.y + trt.anchorMax.y) * 0.5f;
+            back.anchorMin = back.anchorMax = new Vector2(0f, titleY);
+            back.pivot = new Vector2(0f, 0.5f);
+            back.anchoredPosition = new Vector2(96f, 0f);       // clear of the orange panel frame (32 crammed it into the corner)
         }
         if (parent == null) parent = (RectTransform)difficultyPanel.transform;
 
@@ -125,12 +136,18 @@ public class MenuManager : MonoBehaviour
         opponentRow = new GameObject("OpponentRow", typeof(RectTransform));
         var row = (RectTransform)opponentRow.transform;
         row.SetParent(parent, false);
+        // Was anchored to center + a fixed 560px offset -- fine on the phone this was
+        // tuned on, but on a wider/narrower screen (bigger tablets especially) that
+        // fixed offset could land past the right edge, cutting this off entirely.
+        // Anchoring to the container's own right edge with a safe margin means it can
+        // never go off-screen, whatever the container's actual width ends up being.
+        // Bottom centre, under the difficulty choices.
         row.anchorMin = row.anchorMax = new Vector2(0.5f, 0f);
         row.pivot = new Vector2(0.5f, 0f);
-        row.anchoredPosition = new Vector2(560f, 32f);     // to the right of BACK
+        row.anchoredPosition = new Vector2(0f, 32f);
         row.sizeDelta = new Vector2(380f, 152f);
 
-        MakeLabel(row, "Caption", "SKATERS", 28f, new Color(0.96f, 0.84f, 0.35f),
+        MakeLabel(row, "Caption", "OPPONENTS", 28f, new Color(0.96f, 0.84f, 0.35f),
                   new Vector2(0f, 122f), new Vector2(380f, 40f), font);
 
         for (int i = 0; i < 3; i++)
@@ -196,15 +213,12 @@ public class MenuManager : MonoBehaviour
     public void PlayHard()       { StartGame(Difficulty.Hard);   }
     public void PlayImpossible()
     {
-        if (!AchievementManager.AllUnlocked())
+        // Locked until Level 15 + 10 Hard wins, or bought for 7,500 tokens (see ImpossibleUnlock).
+        if (!ImpossibleUnlock.IsUnlocked)
         {
-            if (impossibleLockedText != null)
-            {
-                impossibleLockedText.text = "Unlock ALL achievements to play Impossible!";
-                CancelInvoke(nameof(ClearLockedText));
-                Invoke(nameof(ClearLockedText), 3f);
-            }
-            Debug.Log("Impossible mode locked — unlock all achievements first.");
+            Canvas canvas = difficultyPanel != null ? difficultyPanel.GetComponentInParent<Canvas>() : FindFirstObjectByType<Canvas>();
+            TMP_Text fontSrc = difficultyPanel != null ? difficultyPanel.GetComponentInChildren<TMP_Text>(true) : null;
+            ImpossibleUnlock.ShowPopup(canvas, fontSrc);
             return;
         }
         StartGame(Difficulty.Impossible);
@@ -214,6 +228,7 @@ public class MenuManager : MonoBehaviour
 
     void StartGame(Difficulty difficulty)
     {
+        TourData.ActiveIndex = -1;   // a normal game, not the Tour
         GameSettings.Difficulty = difficulty;
         SceneManager.LoadScene(gameSceneName);
     }
@@ -250,10 +265,21 @@ public class MenuManager : MonoBehaviour
             if (winnerImage != null)
             {
                 Sprite pic = humanWon ? winSprite : null;
-                if (!humanWon && avatarSprites != null && GameManager.Instance != null)
-                    foreach (Player p in GameManager.Instance.players)
-                        if (p.playerName == winnerName && p.avatarIndex >= 0 && p.avatarIndex < avatarSprites.Length)
-                            pic = avatarSprites[p.avatarIndex];
+                if (avatarSprites != null && GameManager.Instance != null)
+                {
+                    if (humanWon)
+                    {
+                        Player you = GameManager.Instance.players[0];
+                        Sprite mine = AINames.AvatarSprite(you.avatarIndex, avatarSprites);
+                        if (mine != null) pic = mine;               // show your own skater instead of the generic medal
+                    }
+                    else
+                    {
+                        foreach (Player p in GameManager.Instance.players)
+                            if (p.playerName == winnerName && AINames.AvatarSprite(p.avatarIndex, avatarSprites) != null)
+                                pic = AINames.AvatarSprite(p.avatarIndex, avatarSprites);
+                    }
+                }
                 winnerImage.sprite = pic;
                 winnerImage.enabled = pic != null;
             }

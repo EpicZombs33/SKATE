@@ -12,7 +12,7 @@ using System.Collections;
 /// </summary>
 public class BetaTokenGrant : MonoBehaviour
 {
-    public const int  Amount = 1500;
+    public const int  Amount = 300;   // was 1500 (testers who already got it keep it)
     const string Key = "beta_token_grant_v1";
 
     static BetaTokenGrant instance;

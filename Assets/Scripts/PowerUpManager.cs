@@ -37,7 +37,7 @@ public class PowerUpManager : MonoBehaviour
     // uses allowed per game (missing = no game cap)
     static readonly System.Collections.Generic.Dictionary<string, int> GameCap =
         new System.Collections.Generic.Dictionary<string, int>
-        { { "pu_hand", 1 }, { "pu_shield", 2 }, { "pu_skip", 2 }, { "pu_reroll", 2 } };
+        { { "pu_hand", 1 }, { "pu_shield", 2 }, { "pu_skip", 2 }, { "pu_reroll", 2 }, { "pu_wax", 2 } };
     readonly System.Collections.Generic.Dictionary<string, int> usedThisGame =
         new System.Collections.Generic.Dictionary<string, int>();
     bool usedThisTurn;
@@ -62,6 +62,7 @@ public class PowerUpManager : MonoBehaviour
 
     void Start()
     {
+        BuildWaxButton();
         if (powerUpsPanel != null) powerUpsPanel.SetActive(false); // start folded
         UpdateToggleLabel();
         RefreshBar();
@@ -140,8 +141,10 @@ public class PowerUpManager : MonoBehaviour
             cards += (cards.Length > 0 ? ", " : "") + c.cardName;
         if (cards.Length == 0) cards = "no cards!";
         UIManager.Instance.UpdateStatus("PEEK! Look at " + target.playerName + "'s hand");
-        // show their hand in a bubble next to them, long enough to read
-        if (TableJuice.Instance != null) TableJuice.Instance.SayFor(ti, cards, 5f);
+        // show their hand in a bubble next to them -- stays up for the rest of this
+        // turn (GameManager.EndTurn clears it) instead of a timer, so it can't vanish
+        // before the player's had a chance to read it.
+        if (TableJuice.Instance != null) TableJuice.Instance.SayUntilCleared(ti, cards);
         else UIManager.Instance.UpdateStatus(target.playerName + ": " + cards);
         RefreshBar();
         OnActivated();
@@ -153,6 +156,42 @@ public class PowerUpManager : MonoBehaviour
         ShopInventory.UseConsumable("pu_skip");
         GameManager.Instance.AddSkip(1);
         UIManager.Instance.UpdateStatus("Skip Turn armed — the next player loses their turn!");
+        RefreshBar();
+        OnActivated();
+    }
+
+    // ── Board Wax: +15% landing chance on your next 3 tricks ─────
+    TMP_Text waxLabel;
+
+    // A copy of the SHIELD button added as a 7th tile; the panel grows by one row (it grows upward).
+    void BuildWaxButton()
+    {
+        if (powerUpsPanel == null || shieldLabel == null || waxLabel != null) return;
+        Transform src = shieldLabel.transform.parent;
+        if (src == null) return;
+        GameObject go = Instantiate(src.gameObject, powerUpsPanel.transform);
+        go.name = "WaxButton";
+        var b = go.GetComponent<UnityEngine.UI.Button>();
+        if (b != null)
+        {
+            b.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            b.onClick.AddListener(UseWax);
+        }
+        waxLabel = go.GetComponentInChildren<TMP_Text>(true);
+        var grid = powerUpsPanel.GetComponent<UnityEngine.UI.GridLayoutGroup>();
+        var rt = (RectTransform)powerUpsPanel.transform;
+        if (grid != null) rt.sizeDelta += new Vector2(0f, grid.cellSize.y + grid.spacing.y);
+    }
+
+    public void UseWax()
+    {
+        if (!Ready("pu_wax")) return;
+        ShopInventory.UseConsumable("pu_wax");
+        Player you = GameManager.Instance.players[0];
+        you.waxCharges += LandingChance.WaxTricks;
+        UIManager.Instance.UpdateStatus("Board Wax! +" + LandingChance.WaxBonus + "% to land your next " + LandingChance.WaxTricks + " tricks.");
+        AchievementManager.Instance?.OnWaxUsed();
+        if (HandUIManager.Instance != null) HandUIManager.Instance.RefreshHand();   // cards show the new %
         RefreshBar();
         OnActivated();
     }
@@ -195,6 +234,7 @@ public class PowerUpManager : MonoBehaviour
             case "pu_skip":   return "SKIP TURN!";
             case "pu_shield": return "SHIELD UP!";
             case "pu_hand":   return "BIG HAND!";
+            case "pu_wax":    return "BOARD WAX!";
         }
         return "POWER-UP!";
     }
@@ -209,6 +249,7 @@ public class PowerUpManager : MonoBehaviour
         usedThisTurn = true;
         if (lastUsedId != null) GameAnalytics.PowerUpUsed(lastUsedId);
         SoundManager.Instance?.PlayPowerUp();
+        JuiceFX.PowerUp();
         RefreshBar();
         FeedbackManager.Instance?.PowerUpUsed();
         AchievementManager.Instance?.OnPowerUpUsed();
@@ -220,6 +261,11 @@ public class PowerUpManager : MonoBehaviour
     {
         GameManager gm = GameManager.Instance;
         if (gm == null || gm.gameOver) return false;
+        if (TourData.IsActive && TourData.Active.noPowerUps)
+        {
+            UIManager.Instance?.UpdateStatus("No power-ups allowed on this Tour level!");
+            return false;
+        }
 
         if (gm.GetCurrentPlayer() != gm.players[0])
         {
@@ -257,6 +303,7 @@ public class PowerUpManager : MonoBehaviour
         SetLabel(skipLabel,   "SKIP",   "pu_skip");
         SetLabel(shieldLabel, "SHIELD", "pu_shield");
         SetLabel(bigHandLabel, "BIG HAND", "pu_hand");
+        SetLabel(waxLabel, "WAX", "pu_wax");
     }
 
     void SetLabel(TMP_Text label, string name, string id)

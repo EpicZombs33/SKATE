@@ -17,11 +17,25 @@ public static class LootBoxManager
         public int consolationAmt;  // tokens given when consolation
     }
 
-    public static bool CanOpen() => Economy.Coins >= Cost;
+    // Free boxes (Tour rewards). Used before any tokens are spent.
+    const string FreeKey = "lootbox_free";
+    public static int FreeBoxes => PlayerPrefs.GetInt(FreeKey, 0);
+    public static void AddFreeBox(int n)
+    {
+        PlayerPrefs.SetInt(FreeKey, FreeBoxes + Mathf.Max(0, n));
+        PlayerPrefs.Save();
+    }
+
+    public static bool CanOpen() => FreeBoxes > 0 || Economy.Coins >= Cost;
 
     public static OpenResult Open()
     {
-        if (!Economy.TrySpend(Cost))
+        if (FreeBoxes > 0)
+        {
+            PlayerPrefs.SetInt(FreeKey, FreeBoxes - 1);
+            PlayerPrefs.Save();
+        }
+        else if (!Economy.TrySpend(Cost))
             return new OpenResult { consolation = true, consolationAmt = 0 };
 
         var candidates = GetCandidates();
@@ -36,7 +50,7 @@ public static class LootBoxManager
 
         ShopItem prize = candidates[Random.Range(0, candidates.Count)];
         ShopInventory.Give(prize.id);
-        ShopInventory.Equip(prize);   // auto-equip the new item
+        // NOT auto-equipped — LootBoxUI asks the player first.
 
         // Track stat + fire achievements
         int total = PlayerPrefs.GetInt("stat_lootboxes", 0) + 1;

@@ -54,6 +54,15 @@ public static class ShopInventory
         return true;
     }
 
+    /// <summary>Add free power-ups to the stash (Tour rewards, etc.).</summary>
+    public static void AddConsumable(string id, int amount)
+    {
+        if (amount <= 0) return;
+        PlayerPrefs.SetInt("cnt_" + id, GetCount(id) + amount);
+        PlayerPrefs.Save();
+        OnChanged?.Invoke();
+    }
+
     /// <summary>Consume one. Returns false if the stash is empty.</summary>
     public static bool UseConsumable(string id)
     {

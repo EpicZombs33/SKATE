@@ -42,6 +42,11 @@ public static class ShopCatalog
         new ShopItem("back_neon",    "Neon",     ShopCategory.CardBack, 650,  new Color(0.10f, 0.90f, 0.80f)),
         new ShopItem("back_skull",   "Skull",    ShopCategory.CardBack, 900,  new Color(0.55f, 0.12f, 0.16f)),
         new ShopItem("back_gold",    "Gold",     ShopCategory.CardBack, 1300, new Color(0.85f, 0.65f, 0.15f)),
+        new ShopItem("back_checker",   "Checker",   ShopCategory.CardBack, 300,  new Color(0.95f, 0.95f, 0.95f)),
+        new ShopItem("back_wave",      "Wave",      ShopCategory.CardBack, 450,  new Color(0.15f, 0.45f, 0.75f)),
+        new ShopItem("back_flames",    "Flames",    ShopCategory.CardBack, 600,  new Color(0.90f, 0.35f, 0.12f)),
+        new ShopItem("back_lightning", "Lightning", ShopCategory.CardBack, 800,  new Color(1.00f, 0.85f, 0.25f)),
+        new ShopItem("back_galaxy",    "Galaxy",    ShopCategory.CardBack, 1100, new Color(0.45f, 0.25f, 0.75f)),
 
         // ── Table / background themes ──
         new ShopItem("table_wood",     "Wood Ramp",    ShopCategory.TableTheme, 0,    new Color(0.29f, 0.20f, 0.14f)),   // default (first listed)
@@ -55,6 +60,9 @@ public static class ShopCatalog
         new ShopItem("table_pool",     "Empty Pool",   ShopCategory.TableTheme, 900,  new Color(0.16f, 0.50f, 0.58f)),
         new ShopItem("table_vapor",    "Vapor",        ShopCategory.TableTheme, 1050, new Color(0.25f, 0.10f, 0.35f)),
         new ShopItem("table_rooftop",  "Rooftop",      ShopCategory.TableTheme, 1200, new Color(0.10f, 0.08f, 0.18f)),
+        new ShopItem("table_snow",      "Snow Park",    ShopCategory.TableTheme, 700,  new Color(0.59f, 0.67f, 0.80f)),
+        new ShopItem("table_boardwalk", "Boardwalk",    ShopCategory.TableTheme, 750,  new Color(0.66f, 0.44f, 0.27f)),
+        new ShopItem("table_desert",    "Desert Ditch", ShopCategory.TableTheme, 800,  new Color(0.62f, 0.56f, 0.48f)),
 
         // ── Card front color themes (first = current card background, #111827) ──
         new ShopItem("card_classic", "Classic", ShopCategory.CardTheme, 0,    new Color(0.067f, 0.094f, 0.153f)),
@@ -75,6 +83,7 @@ public static class ShopCatalog
         new ShopItem("pu_hand",   "Big Hand",      ShopCategory.PowerUp, 150, new Color(0.85f, 0.63f, 0.12f), consumable: true),
         new ShopItem("pu_skip",   "Skip Turn",     ShopCategory.PowerUp, 170, new Color(0.70f, 0.25f, 0.20f), consumable: true),
         new ShopItem("pu_shield", "Letter Shield", ShopCategory.PowerUp, 200, new Color(0.25f, 0.45f, 0.80f), consumable: true),
+        new ShopItem("pu_wax",    "Board Wax",     ShopCategory.PowerUp, 120, new Color(0.90f, 0.62f, 0.16f), consumable: true),
 
         // ── Skater recolors (tints the skater in idle + trick animations) ──
         new ShopItem("skater_default", "Default", ShopCategory.Skater, 0,    new Color(1.00f, 1.00f, 1.00f)),
@@ -107,14 +116,16 @@ public static class ShopCatalog
         new ShopItem("deck_shadow",   "Shadow",   ShopCategory.Deck, 800,  new Color(0.35f, 0.35f, 0.40f)),
 
         // ── Trucks color (tints the board overlay layer) ──
-        new ShopItem("trucks_silver", "Silver", ShopCategory.Trucks, 0,   new Color(0.88f, 0.88f, 0.92f)),
+        new ShopItem("trucks_silver", "Classic", ShopCategory.Trucks, 0,  new Color(0.27f, 0.47f, 0.69f)),   // free default = the original blue trucks
+        new ShopItem("trucks_chrome", "Silver", ShopCategory.Trucks, 200, new Color(0.88f, 0.88f, 0.92f)),
         new ShopItem("trucks_black",  "Black",  ShopCategory.Trucks, 300, new Color(0.18f, 0.18f, 0.20f)),
         new ShopItem("trucks_gold",   "Gold",   ShopCategory.Trucks, 500, new Color(0.88f, 0.68f, 0.15f)),
         new ShopItem("trucks_teal",   "Teal",   ShopCategory.Trucks, 700, new Color(0.18f, 0.65f, 0.65f)),
         new ShopItem("trucks_red",    "Red",    ShopCategory.Trucks, 900, new Color(0.78f, 0.15f, 0.15f)),
 
         // ── Wheels color (tints the wheels overlay layer) ──
-        new ShopItem("wheels_white",  "White",  ShopCategory.Wheels, 0,   new Color(0.95f, 0.95f, 0.95f)),
+        new ShopItem("wheels_white",  "Classic", ShopCategory.Wheels, 0,  new Color(0.88f, 0.29f, 0.18f)),  // free default = the original red wheels
+        new ShopItem("wheels_snow",   "White",  ShopCategory.Wheels, 150, new Color(0.95f, 0.95f, 0.95f)),
         new ShopItem("wheels_red",    "Red",    ShopCategory.Wheels, 250, new Color(1.00f, 0.25f, 0.25f)),
         new ShopItem("wheels_blue",   "Blue",   ShopCategory.Wheels, 250, new Color(0.30f, 0.55f, 1.00f)),
         new ShopItem("wheels_green",  "Green",  ShopCategory.Wheels, 400, new Color(0.30f, 0.85f, 0.40f)),

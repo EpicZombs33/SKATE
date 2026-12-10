@@ -26,7 +26,7 @@ public class AchievementToast : MonoBehaviour
     readonly Queue<Item> queue = new Queue<Item>();
     readonly List<Item> earnedThisGame = new List<Item>();
     GameManager trackedGame;
-    bool recapDone, recapCopied, showing, skip, pausedByMe;
+    bool recapDone, recapCopied, showing, skip, pausedByMe, skipAllRequested;
     float prevScale = 1f;
 
     RectTransform root, safe;
@@ -102,6 +102,14 @@ public class AchievementToast : MonoBehaviour
 
     IEnumerator Recap()
     {
+        // gameOver flips the moment the last letter lands, but the win screen only appears after
+        // the final trick + victory animations (several seconds). Wait for the screen itself.
+        float waited = 0f;
+        while (GameManager.Instance != null && !GameManager.Instance.ResultsShown && waited < 20f)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
         yield return new WaitForSecondsRealtime(1.2f);          // let the results screen appear first
         while (showing) yield return null;
         if (earnedThisGame.Count == 0) { recapCopied = true; yield break; }
@@ -133,9 +141,15 @@ public class AchievementToast : MonoBehaviour
             // pause the game while it shows (only if nothing else already paused it)
             if (compact && Time.timeScale > 0f) { prevScale = Time.timeScale; Time.timeScale = 0f; pausedByMe = true; }
 
-            yield return ShowOne(it, compact, celebrate);
+            yield return ShowOne(it, compact, celebrate, queue.Count > 0);
 
             if (pausedByMe) { Time.timeScale = prevScale; pausedByMe = false; }
+
+            // "Skip all" was tapped on this banner -- don't play the rest of the queue
+            // one by one, just clear it out (the achievements themselves are already
+            // unlocked regardless of whether their banner ever plays).
+            if (skipAllRequested) { queue.Clear(); skipAllRequested = false; }
+
             yield return new WaitForSecondsRealtime(0.15f);
         }
         showing = false;
@@ -166,7 +180,7 @@ public class AchievementToast : MonoBehaviour
         }
     }
 
-    IEnumerator ShowOne(Item it, bool compact, bool celebrate)
+    IEnumerator ShowOne(Item it, bool compact, bool celebrate, bool hasMore)
     {
         skip = false;
         bannerStarted = Time.unscaledTime;
@@ -189,6 +203,19 @@ public class AchievementToast : MonoBehaviour
         var fi = frame.gameObject.AddComponent<Image>(); SetTile(fi, new Color(0.94f, 0.72f, 0.16f));
         curFrame = frame;
         frame.gameObject.AddComponent<Button>().onClick.AddListener(() => skip = true);   // tap the banner to skip
+
+        // Several achievements can unlock at once (e.g. a loot box with multiple firsts) and
+        // queue up one banner after another -- give a way to blow through all of them at once
+        // instead of having to tap through each one.
+        if (hasMore)
+        {
+            var skipAll = NewUI("SkipAll", frame);
+            skipAll.anchorMin = skipAll.anchorMax = new Vector2(1f, 1f); skipAll.pivot = new Vector2(1f, 1f);
+            skipAll.anchoredPosition = new Vector2(-10f, -8f); skipAll.sizeDelta = new Vector2(140f, 32f);
+            var saImg = skipAll.gameObject.AddComponent<Image>(); saImg.color = new Color(0f, 0f, 0f, 0.35f);
+            skipAll.gameObject.AddComponent<Button>().onClick.AddListener(() => { skip = true; skipAllRequested = true; });
+            Text3(skipAll, "SKIP ALL >>", 20f * scale + 2f, new Color(0.85f, 0.85f, 0.85f), new Vector2(-65f, 0f), 130f);
+        }
         float restY = celebrate ? -(safe.rect.height / 2f - h / 2f - 8f) : (compact ? -205f : -30f);   // compact sits under the top seat
         frame.anchoredPosition = new Vector2(0f, h + 60f);
 
@@ -223,6 +250,7 @@ public class AchievementToast : MonoBehaviour
         var si = shine.gameObject.AddComponent<Image>(); si.color = new Color(1f, 1f, 1f, 0.22f); si.raycastTarget = false;
 
         SoundManager.Instance?.PlayAchievement();
+        if (it.title == "LEVEL UP!") JuiceFX.TrickMatched(true);
 
         // confetti (more for the celebration)
         int pieces = compact ? 18 : (celebrate ? 70 : 40);

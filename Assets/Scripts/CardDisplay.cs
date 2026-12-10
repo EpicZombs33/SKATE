@@ -183,6 +183,39 @@ public class CardDisplay : MonoBehaviour
             footerLabel.fontSize         = 9;
             footerLabel.fontStyle        = TMPro.FontStyles.Bold;
         }
+
+        UpdateTierBadge(data);
+    }
+
+    // BASIC / STREET / PRO badge in the top-right corner of the art box (trick cards only).
+    // Pixel art from Resources/FX/badge_*.png, sized from the art box so it fits any card size.
+    Image tierBadge;
+    void UpdateTierBadge(CardData data)
+    {
+        bool show = data.cardType == CardType.Trick && data.cardName != "Wildcard" && artArea != null;
+        if (!show) { if (tierBadge != null) tierBadge.gameObject.SetActive(false); return; }
+
+        LandingChance.Tier tier = LandingChance.TierOf(data.cardName);
+        string file = tier == LandingChance.Tier.Basic ? "badge_basic" : tier == LandingChance.Tier.Street ? "badge_street" : "badge_pro";
+        Sprite s = Resources.Load<Sprite>("FX/" + file);
+        if (s == null) { if (tierBadge != null) tierBadge.gameObject.SetActive(false); return; }
+
+        if (tierBadge == null)
+        {
+            var go = new GameObject("TierBadge", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(artArea.transform, false);
+            tierBadge = go.GetComponent<Image>();
+            tierBadge.raycastTarget = false;
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+        }
+        tierBadge.gameObject.SetActive(true);
+        tierBadge.transform.SetAsLastSibling();
+        tierBadge.sprite = s;
+        var r = (RectTransform)tierBadge.transform;
+        float h = Mathf.Max(6f, artArea.rectTransform.rect.height * 0.2f);
+        r.sizeDelta = new Vector2(h * s.rect.width / Mathf.Max(1f, s.rect.height), h);
+        r.anchoredPosition = new Vector2(-h * 0.2f, -h * 0.2f);
     }
 
     public CardData GetCardData() => cardData;
@@ -297,7 +330,7 @@ public class CardDisplay : MonoBehaviour
         // Recovery cards describe themselves from data, so any card name works.
         if (d.cardType == CardType.Recovery)
             return "Recover " + d.recoveryAmount + " letter" + (d.recoveryAmount > 1 ? "s" : "") +
-                   ".\nNeeds: " + d.requiredTrickCard;
+                   ".\nNeeds: " + d.requiredTrickCard + " in your hand (it gets discarded)";
 
         switch (d.cardName)
         {
@@ -335,7 +368,14 @@ public class CardDisplay : MonoBehaviour
     {
         switch (d.cardType)
         {
-            case CardType.Trick:    return "Match or take a letter";
+            case CardType.Trick:
+                if (d.cardName == "Wildcard") return "Matches any trick";
+                {
+                    // tier + your landing chance right now (difficulty, Board Wax, safety net)
+                    Player you = (GameManager.Instance != null && GameManager.Instance.players != null &&
+                                  GameManager.Instance.players.Count > 0) ? GameManager.Instance.players[0] : null;
+                    return LandingChance.ChanceFor(you, d.cardName) + "% to land";   // tier is on the badge
+                }
             case CardType.Obstacle:
                 switch (d.cardName)
                 {

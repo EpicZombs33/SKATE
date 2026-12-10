@@ -85,6 +85,13 @@ public class AchievementManager : MonoBehaviour
         // Gameplay extras
         new AchievementDef("wildcard_3",         "Wild Child",        "Use a Wildcard 3 times in one game"),
         new AchievementDef("swap_3",             "The Hustler",       "Use the Swap card 3 times total"),
+        // Landing chance
+        new AchievementDef("locked_in",          "Locked In",         "Land 10 tricks in a row"),
+        new AchievementDef("pro_skater",         "Pro Skater",        "Land 10 Pro tricks"),
+        new AchievementDef("clutch",             "Clutch",            "Land a match while sitting on S-K-A-T"),
+        new AchievementDef("bail_magnet",        "Bail Magnet",       "Bail 10 times"),
+        new AchievementDef("gotcha",             "Gotcha",            "An opponent bails on a trick you set"),
+        new AchievementDef("waxed",              "Waxed",             "Use Board Wax"),
     };
 
     static Dictionary<string, AchievementDef> _byId;
@@ -125,6 +132,9 @@ public class AchievementManager : MonoBehaviour
     const string STAT_CLEAN_WINS  = "ach_stat_clean_wins";
     const string STAT_POWERUPS    = "ach_stat_powerups";
     const string STAT_SWAPS       = "ach_stat_swaps";
+    const string STAT_LAND_STREAK = "ach_stat_land_streak";
+    const string STAT_PRO_LANDS   = "ach_stat_pro_lands";
+    const string STAT_BAILS       = "ach_stat_bails";
 
     // ── Per-game session state (reset each game) ──────────────────
     bool humanHad4Letters;
@@ -142,6 +152,14 @@ public class AchievementManager : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);     // must survive into MainMenu — the shop and loot box unlock achievements too
+    }
+
+    // DailyManager counts the login streak in its Awake, which runs before this object exists on
+    // app launch, so its OnDailyLogin call was lost. Check the current streak here too.
+    void Start()
+    {
+        if (DailyManager.Instance != null)
+            OnDailyLogin(DailyManager.Instance.Streak);
     }
 
     /// <summary>
@@ -226,7 +244,10 @@ public class AchievementManager : MonoBehaviour
 
         // Difficulty wins
         if (GameSettings.Difficulty == Difficulty.Hard)
+        {
+            ImpossibleUnlock.AddHardWin();      // counted before the unlock so an earlier Hard win isn't double counted
             Unlock("win_hard");
+        }
         if (GameSettings.Difficulty == Difficulty.Impossible)
             Unlock("win_impossible");
 
@@ -275,6 +296,28 @@ public class AchievementManager : MonoBehaviour
         switch (card.cardType)
         {
             case CardType.Trick:
+                // Landing chance: a bail doesn't count as playing the trick
+                var tmLand = GameManager.Instance != null ? GameManager.Instance.turnManager : null;
+                if (tmLand != null && tmLand.LastTrickBailed)
+                {
+                    PlayerPrefs.SetInt(STAT_LAND_STREAK, 0);
+                    int bails = PlayerPrefs.GetInt(STAT_BAILS, 0) + 1;
+                    PlayerPrefs.SetInt(STAT_BAILS, bails);
+                    PlayerPrefs.Save();
+                    if (bails >= 10) Unlock("bail_magnet");
+                    break;
+                }
+                int streak = PlayerPrefs.GetInt(STAT_LAND_STREAK, 0) + 1;
+                PlayerPrefs.SetInt(STAT_LAND_STREAK, streak);
+                if (streak >= 10) Unlock("locked_in");
+                if (tmLand != null && tmLand.LastTrickChance > 0 &&
+                    LandingChance.TierOf(tmLand.LastTrickName) == LandingChance.Tier.Pro)
+                {
+                    int pros = PlayerPrefs.GetInt(STAT_PRO_LANDS, 0) + 1;
+                    PlayerPrefs.SetInt(STAT_PRO_LANDS, pros);
+                    if (pros >= 10) Unlock("pro_skater");
+                }
+
                 Unlock("first_trick");
 
                 trickTypesThisGame.Add(card.cardName);
@@ -288,6 +331,7 @@ public class AchievementManager : MonoBehaviour
                 }
 
                 DailyManager.Instance?.OnTrickPlayed();
+                PlayerProfile.OnTrickPlayed();
 
                 if (card.cardName == "Impossible")
                 {
@@ -375,7 +419,13 @@ public class AchievementManager : MonoBehaviour
         tricksMatchedThisGame++;
         if (tricksMatchedThisGame >= 3)
             Unlock("copycat");
+        if (player.lettersObtained.Count == 4)
+            Unlock("clutch");
     }
+
+    // Landing chance hooks
+    public void OnOpponentBailedYourTrick() { Unlock("gotcha"); }
+    public void OnWaxUsed()                 { Unlock("waxed"); }
 
     // ── Letter hooks ──────────────────────────────────────────────
 
@@ -452,7 +502,8 @@ public class AchievementManager : MonoBehaviour
         "hat_trick", "untouchable", "just_barely", "comeback_kid", "speed_skater", "last_resort",
         "never_blocked", "jack_of_all_tricks", "the_impossible", "trick_master", "copycat", "blocker",
         "the_enforcer", "recovery_pro", "close_call", "never_give_up", "smooth_criminal", "safe_keeper",
-        "veteran", "powerup_10", "win_hard", "missions_5", "wildcard_3", "swap_3" };
+        "veteran", "powerup_10", "win_hard", "missions_5", "wildcard_3", "swap_3",
+        "locked_in", "pro_skater", "clutch" };
 
     public static int RewardFor(string id)
     {

@@ -185,9 +185,9 @@ public class BetaFeedbackButton : MonoBehaviour
     public static void OpenFeedback()
     {
         if (!string.IsNullOrEmpty(FormUrl)) { Application.OpenURL(FormUrl); return; }
-        string subject = "SKATE Beta Feedback (v" + Application.version + ")";
+        string subject = "SKATE Beta Feedback (v" + BuildInfo.Full + ")";
         string body = "What happened / what you think:\n\n\n\n" +
-                      "---\nGame version: " + Application.version +
+                      "---\nGame version: " + BuildInfo.Full +
                       "\nPhone: " + SystemInfo.deviceModel +
                       "\nAndroid: " + SystemInfo.operatingSystem +
                       "\nScreen: " + SceneManager.GetActiveScene().name;

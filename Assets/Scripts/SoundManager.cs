@@ -96,6 +96,14 @@ public class SoundManager : MonoBehaviour
         if (playMusicOnStart) PlayMusic();
     }
 
+    // When this object goes away (e.g. it lived in the Game scene and that scene unloaded),
+    // clear the static pointer. Otherwise "SoundManager.Instance?.Play..." still finds the
+    // destroyed object and throws MissingReferenceException.
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     // ── Volume settings (static so the Settings menu works in any scene) ──
     public static float GetSfxVolume()   => PlayerPrefs.GetFloat(SfxKey,   0.8f);
     public static float GetMusicVolume() => PlayerPrefs.GetFloat(MusicKey, 0.3f);
@@ -132,15 +140,94 @@ public class SoundManager : MonoBehaviour
 
     public void PlayCardPlayed()    => PlayVaried(cardPlayed, cardPlayedVariants);
     public void PlayCardDraw()      => PlayVaried(cardDraw, cardDrawVariants);
-    public void PlayCardDenied()    => Play(cardDenied);
+    public void PlayCardDenied()    { Play(cardDenied); JuiceFX.Denied(); }   // + "no" wiggle on the hand
     public void PlayGameStart()       => Play(gameStart);
     public void PlayLetterReceived()  => Play(letterReceived);
     public void PlayLetterRecovered() => Play(letterRecovered);
-    public void PlayPlayerBlocked()   => Play(playerBlocked);
+    public void PlayPlayerBlocked()   { AudioClip c = PickSfx("obstacle_stop"); Play(c != null ? c : playerBlocked); }   // skid to a stop
     public void PlayTrickMatch()      => Play(trickMatch);
     public void PlayTrickPlayed()     => PlayVaried(trickPlayed, trickPlayedVariants);
+
+    // ── Per-trick sounds ─────────────────────────────────────────
+    // Clips in Assets/Resources/SFX are used automatically. A name can have up to 3 takes
+    // (name, name_2, name_3) and one is picked at random so repeats don't sound the same.
+    //   trick_pop    Ollie, Pop-Shove-It, Tail Grab
+    //   trick_flip   Kickflip, Heelflip, Impossible
+    //   trick_grind  50-50 Grind, 5-0 Grind, Nosegrind
+    //   trick_slide  Noseslide
+    //   trick_land   LANDED! (pop tricks)     trick_land_air  LANDED! (flip tricks)
+    //   grind_land   LANDED! (grinds/slides)  trick_bail      BAILED!
+    //   obstacle_stop  you hit an obstacle (blocked)
+    //   eliminated   someone spells S-K-A-T-E
+    // Missing clip = the old sound plays instead, so nothing ever goes silent.
+    readonly System.Collections.Generic.Dictionary<string, AudioClip> sfxCache =
+        new System.Collections.Generic.Dictionary<string, AudioClip>();
+
+    AudioClip Sfx(string name)
+    {
+        if (!sfxCache.TryGetValue(name, out AudioClip c))
+        {
+            c = Resources.Load<AudioClip>("SFX/" + name);
+            sfxCache[name] = c;
+        }
+        return c;
+    }
+
+    // A random take of this sound (name, name_2, name_3), or null if there are none.
+    AudioClip PickSfx(string name)
+    {
+        var takes = new System.Collections.Generic.List<AudioClip>(3);
+        foreach (string n in new[] { name, name + "_2", name + "_3" })
+        {
+            AudioClip c = Sfx(n);
+            if (c != null) takes.Add(c);
+        }
+        return takes.Count == 0 ? null : takes[UnityEngine.Random.Range(0, takes.Count)];
+    }
+
+    static string TrickGroup(string trick)
+    {
+        switch (trick)
+        {
+            case "Kickflip": case "Heelflip": case "Impossible":            return "trick_flip";
+            case "50-50 Grind": case "5-0 Grind": case "Nosegrind":         return "trick_grind";
+            case "Noseslide":                                               return "trick_slide";
+            default:                                                        return "trick_pop";
+        }
+    }
+
+    string lastTrickGroup = "trick_pop";    // so the LANDED! sound fits the trick that was just played
+
+    /// <summary>The sound for this trick's group, or the normal trick sound if that clip isn't in yet.</summary>
+    public void PlayTrickSound(string trick)
+    {
+        lastTrickGroup = TrickGroup(trick);
+        AudioClip c = PickSfx(lastTrickGroup);
+        if (c != null) Play(c); else PlayTrickPlayed();
+    }
+
+    /// <summary>LANDED!: grind landing for grinds/slides, a big landing for flips, a normal one otherwise.</summary>
+    public void PlayLandSound()
+    {
+        AudioClip c = null;
+        if (lastTrickGroup == "trick_grind" || lastTrickGroup == "trick_slide") c = PickSfx("grind_land");
+        else if (lastTrickGroup == "trick_flip") c = PickSfx("trick_land_air");
+        if (c == null) c = PickSfx("trick_land");
+        if (c != null) Play(c);
+    }
+
+    // Crash recordings, picked at random so bails don't all sound the same.
+    public void PlayBailSound()
+    {
+        AudioClip c = PickSfx("trick_bail");
+        if (c != null) Play(c); else PlayPlayerBlocked();
+    }
+
+    public void PlayEliminated() { AudioClip c = Sfx("eliminated"); if (c != null) Play(c); }
     public void PlayTrickLand()       => Play(trickLand);
-    public void PlayButtonClick()     => Play(buttonClick);
+    // Buttons click by themselves now (ButtonClicks.cs hooks every button), so this only plays
+    // the old click when that isn't running — otherwise you'd hear two clicks.
+    public void PlayButtonClick()     { if (!ButtonClicks.Active) Play(buttonClick); }
     public void PlayTurnStart()       => Play(turnStart);
     public void PlayWin()             => Play(winSound);
     public void PlayLose()            => Play(loseSound);

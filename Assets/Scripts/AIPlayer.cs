@@ -38,7 +38,8 @@ public class AIPlayer : MonoBehaviour
         // Whose turn + a "..." thinking bubble while the AI decides (feels like a real player)
         if (UIManager.Instance != null) UIManager.Instance.UpdateStatus(aiPlayer.playerName + "'s turn...");
         TableJuice.Instance?.Thinking(aiPlayer, true);
-        yield return new WaitForSeconds(Random.Range(thinkTimeMin, thinkTimeMax));
+        // Slower on purpose (testers wanted to follow along): 1.5x the Inspector values.
+        yield return new WaitForSeconds(Random.Range(thinkTimeMin, thinkTimeMax) * 1.5f);
         TableJuice.Instance?.Thinking(aiPlayer, false);
 
         if (gameManager.gameOver) yield break;
@@ -53,7 +54,7 @@ public class AIPlayer : MonoBehaviour
         // Hard / Impossible: the AI may use one power-up first (announced with a bubble)
         if (AIPowerUps.TryUse(aiPlayer))
         {
-            yield return new WaitForSeconds(1.0f);   // let you see it before it plays
+            yield return new WaitForSeconds(1.5f);   // let you see it before it plays
             if (gameManager.gameOver) yield break;
         }
 
@@ -121,7 +122,7 @@ public class AIPlayer : MonoBehaviour
                     {
                         CardData match = aiPlayer.hand.GetMatchingTrick(lastTrick.cardName);
                         PlayAICard(aiPlayer, match);
-                        gameManager.SetRepeatTurn();
+                        if (!turnManager.LastTrickBailed) gameManager.SetRepeatTurn();   // a bailed match gives no repeat
                         gameManager.EndTurn();
                         yield break;
                     }
@@ -132,7 +133,10 @@ public class AIPlayer : MonoBehaviour
                 {
                     CardData anyCard = GetBestFreePlay(aiPlayer, null);
                     if (anyCard != null)
+                    {
+                        yield return StartCoroutine(BeatBeforeNewTrick(aiPlayer, "took a letter"));
                         PlayAICard(aiPlayer, anyCard);
+                    }
                 }
                 gameManager.EndTurn();
                 yield break;
@@ -144,7 +148,15 @@ public class AIPlayer : MonoBehaviour
                 CardData safeCard = GetCardByName(aiPlayer, "Safe Card");
                 if (safeCard != null && aiPlayer.lettersObtained.Count >= SafeCardThreshold(aiPlayer))
                 {
+                    // Free action — cancels the trick without using up the AI's card for the
+                    // turn, so it follows up with a real play too (matches the human's rules).
                     PlayAICard(aiPlayer, safeCard);
+                    CardData anyCard = GetBestFreePlay(aiPlayer, GetNextActivePlayer(aiPlayer));
+                    if (anyCard != null)
+                    {
+                        yield return StartCoroutine(BeatBeforeNewTrick(aiPlayer, "played a Safe Card"));
+                        PlayAICard(aiPlayer, anyCard);
+                    }
                     gameManager.EndTurn();
                     yield break;
                 }
@@ -188,6 +200,25 @@ public class AIPlayer : MonoBehaviour
         gameManager.EndTurn();
     }
 
+    // After the AI takes a letter or cancels the trick with a Safe Card, it gets to play again.
+    // Doing both in the same instant hid the first action, so it looked like the AI dropped a
+    // different trick on top of yours. Say what happened, let the animation finish, then pause.
+    IEnumerator BeatBeforeNewTrick(Player aiPlayer, string what)
+    {
+        string line = aiPlayer.playerName + " " + what + ". Now they set a new trick!";
+        if (UIManager.Instance != null) UIManager.Instance.UpdateStatus(line);
+        yield return null;
+        float waited = 0f;
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying && waited < 4f)
+        {
+            waited += Time.deltaTime;
+            yield return null;
+        }
+        // say it again once the MISSED! animation is gone, then give time to read it
+        if (UIManager.Instance != null) UIManager.Instance.UpdateStatus(line);
+        yield return new WaitForSeconds(2.8f);
+    }
+
     // Triggers the fly-to-center animation then processes the card play
     void PlayAICard(Player aiPlayer, CardData card)
     {
@@ -203,15 +234,16 @@ public class AIPlayer : MonoBehaviour
             CardAnimator.Instance.PlayCard(card, CardAnimator.Instance.GetAIStartPosition(idx));
         }
         turnManager.PlayCard(aiPlayer, card, wildChoice);
+        bool bailed = turnManager.LastTrickBailed;      // the BAILED! animation is already playing
         if (LastPlayedUI.Instance != null)
             LastPlayedUI.Instance.ShowCard(card, aiPlayer.playerName);
         TableJuice.Instance?.OnAICard(aiPlayer, card);   // trash talk bubble
-        if (card.cardType == CardType.Trick)
+        if (card.cardType == CardType.Trick && !bailed)
         {
-            SoundManager.Instance?.PlayTrickPlayed();
-            if (TrickAnimationUI.Instance != null)
+            SoundManager.Instance?.PlayTrickSound(string.IsNullOrEmpty(turnManager.LastTrickName) ? card.cardName : turnManager.LastTrickName);
+            if (TrickAnimationUI.Instance != null)      // a Wildcard match animates the trick it matched
                 TrickAnimationUI.Instance.PlayTrickAnimation(
-                    string.IsNullOrEmpty(wildChoice) ? card.cardName : wildChoice, aiPlayer.playerName);
+                    string.IsNullOrEmpty(turnManager.LastTrickName) ? card.cardName : turnManager.LastTrickName, aiPlayer.playerName);
         }
         else
         {

@@ -21,6 +21,10 @@ public class Player
     // Letter Shield power-up: each charge blocks one letter that would be given.
     public int shieldCharges = 0;
 
+    // Landing chance: Board Wax charges (+15% each trick) and the Pro-trick safety net (+10% after a Pro bail).
+    public int waxCharges = 0;
+    public bool proSafetyNet = false;
+
     private string[] skateLetters = { "S", "K", "A", "T", "E" };
 
     public Player(string name, bool ai = false)
@@ -45,10 +49,17 @@ public class Player
         }
 
         if (lettersObtained.Count < skateLetters.Length)
+        {
             lettersObtained.Add(skateLetters[lettersObtained.Count]);
+            if (!isAI) PlayerProfile.OnLetterTaken();
+        }
 
         if (AchievementManager.Instance != null)
             AchievementManager.Instance.OnLetterGiven(this);
+
+        bool goingOut = lettersObtained.Count >= skateLetters.Length && !isEliminated;
+        if (goingOut) { JuiceFX.Eliminated(!isAI); SoundManager.Instance?.PlayEliminated(); }
+        else          JuiceFX.LetterTaken(!isAI);
 
         if (lettersObtained.Count >= skateLetters.Length)
         {

@@ -87,14 +87,46 @@ public class AdsManager : MonoBehaviour
         });
     }
 
+    // ── Daily cap ──────────────────────────────────────────────────
+    // Set in code on purpose so an old value saved on the scene object can't override it.
+    public const int TokensPerAd = 20;
+    public const int MaxAdsPerDay = 5;
+    const string AdDayKey = "ads_day", AdCountKey = "ads_count";
+
+    static string Today => System.DateTime.Now.ToString("yyyy-MM-dd");
+    public static int AdsWatchedToday() =>
+        PlayerPrefs.GetString(AdDayKey, "") == Today ? PlayerPrefs.GetInt(AdCountKey, 0) : 0;
+    public static int AdsLeftToday() => Mathf.Max(0, MaxAdsPerDay - AdsWatchedToday());
+    static void CountAd()
+    {
+        int n = AdsWatchedToday() + 1;
+        PlayerPrefs.SetString(AdDayKey, Today);
+        PlayerPrefs.SetInt(AdCountKey, n);
+        PlayerPrefs.Save();
+    }
+
     public bool IsReady()
     {
+        if (AdsLeftToday() <= 0) return false;
         if (Time.time - _lastAdTime < cooldownSeconds) return false;
         return _rewardedAd != null && _rewardedAd.CanShowAd();
     }
 
+    /// <summary>Seconds left on the cooldown, or 0 if it's not that holding things up
+    /// (e.g. the ad itself hasn't finished loading yet).</summary>
+    public float CooldownSecondsLeft() => Mathf.Max(0f, cooldownSeconds - (Time.time - _lastAdTime));
+
+    /// <summary>True once an ad has actually finished loading and is sitting ready to show
+    /// (independent of the cooldown) -- lets the UI tell "still loading" apart from "on cooldown".</summary>
+    public bool HasLoadedAd() => _rewardedAd != null && _rewardedAd.CanShowAd();
+
     public void ShowRewardedAd()
     {
+        if (AdsLeftToday() <= 0)
+        {
+            UIManager.Instance?.UpdateStatus("That's all the ads for today. Come back tomorrow!");
+            return;
+        }
         if (!IsReady())
         {
             UIManager.Instance?.UpdateStatus("No ad available right now — try again later.");
@@ -105,10 +137,11 @@ public class AdsManager : MonoBehaviour
         _lastAdTime = Time.time;
         _rewardedAd.Show((Reward reward) =>
         {
-            Economy.Add(rewardAmount);
+            CountAd();
+            Economy.Add(TokensPerAd);
             GameAnalytics.AdWatched();
-            UIManager.Instance?.UpdateStatus("Ad reward: +" + rewardAmount + " " + Economy.TokenName + "!");
-            Debug.Log("Ad reward granted: " + rewardAmount + " tokens.");
+            UIManager.Instance?.UpdateStatus("Ad reward: +" + TokensPerAd + " " + Economy.TokenName + "!");
+            Debug.Log("Ad reward granted: " + TokensPerAd + " tokens.");
         });
     }
 

@@ -43,7 +43,12 @@ public class AchievementNotificationUI : MonoBehaviour
         Instance = this;
         // Hide visually via alpha — never deactivate the GameObject or coroutines break
         if (canvasGroup != null)
+        {
             canvasGroup.alpha = 0f;
+            // Invisible but still catching taps — it sat over the top half of the draw pile.
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+        }
     }
 
     // The new pop-up (AchievementToast) handles everything now — this old panel just passes it on.

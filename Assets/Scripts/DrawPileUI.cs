@@ -49,28 +49,102 @@ public class DrawPileUI : MonoBehaviour
             btn.onClick.AddListener(OnDrawPileClicked);
     }
 
+    bool drawQueued;
+    Vector3 pileBaseScale = Vector3.one;
+    bool pileBaseCaptured;
+
+    System.Collections.IEnumerator DrawWhenReady()
+    {
+        drawQueued = true;
+        float waited = 0f;
+        while (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying && waited < 8f)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        drawQueued = false;
+        if (TrickAnimationUI.Instance == null || !TrickAnimationUI.Instance.IsPlaying)
+            OnDrawPileClicked();
+    }
+
+    // Gentle pulse on the pile whenever it's your turn and your hand is under 5 —
+    // testers kept forgetting to draw.
+    void Update()
+    {
+        if (topCard == null) return;
+        Transform t = topCard.transform;
+        if (!pileBaseCaptured) { pileBaseScale = t.localScale; pileBaseCaptured = true; }
+
+        bool pulse = false;
+        GameManager gm = GameManager.Instance;
+        if (gm != null && !gm.gameOver && gm.players != null && gm.players.Count > 0 &&
+            gm.GetCurrentPlayer() == gm.players[0] && !gm.players[0].isEliminated)
+        {
+            var h = gm.players[0].hand;
+            var hm = HandUIManager.Instance;
+            // only pulse when drawing is the next step (not while there's still a choice to make)
+            bool drawIsNext = hm == null || hm.DrawPhaseStarted ||
+                              (hm.DrawBlockReason() == null && !hm.CanStillPlaySomething());
+            pulse = h.hand.Count < h.maxHandSize && gm.DrawPileCount > 0 && drawIsNext;
+        }
+        float k = pulse ? 1f + 0.07f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f)) : 1f;
+        t.localScale = Vector3.Lerp(t.localScale, pileBaseScale * k, 0.3f);
+    }
+
     // Called when the player clicks the draw pile during their turn
     public void OnDrawPileClicked()
     {
         if (GameManager.Instance == null || GameManager.Instance.gameOver) return;
-        if (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying) return;
-
         Player human = GameManager.Instance.players[0];
         if (GameManager.Instance.GetCurrentPlayer() != human) return;
 
+        // A trick animation is still on screen (right after you play a card). Used to swallow
+        // the tap silently, so the pile needed several taps. Remember it and draw as soon
+        // as the animation ends.
+        if (TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying)
+        {
+            if (!drawQueued) StartCoroutine(DrawWhenReady());
+            return;
+        }
+
         if (human.hand.hand.Count >= human.hand.maxHandSize)
         {
-            UIManager.Instance.UpdateStatus("Your hand is already full! Click End Turn.");
+            // At the start of a turn your hand is full too, so say what to do first instead.
+            var hmFull = HandUIManager.Instance;
+            string first = hmFull != null && !hmFull.DrawPhaseStarted ? hmFull.DrawBlockReason() : null;
+            SoundManager.Instance?.PlayCardDenied();
+            UIManager.Instance.UpdateStatus(first ?? "Your hand is already full! Click End Turn.");
             return;
+        }
+
+        // Drawing ends your plays for the turn. You can keep any cards you like,
+        // but you can't draw before you've done what the turn requires.
+        HandUIManager hm = HandUIManager.Instance;
+        if (hm != null && !hm.DrawPhaseStarted)
+        {
+            string why = hm.DrawBlockReason();
+            if (why != null)
+            {
+                SoundManager.Instance?.PlayCardDenied();
+                UIManager.Instance.UpdateStatus(why);
+                return;
+            }
+            if (hm.CanStillPlaySomething() && !hm.ConsumeDrawArm())
+            {
+                UIManager.Instance.UpdateStatus("You can still play a card. Drawing ends your plays this turn. Tap the pile again to draw.");
+                return;
+            }
+            hm.BeginDrawPhase();
         }
 
         GameManager.Instance.DrawCard(human);
         SoundManager.Instance?.PlayCardDraw();
+        JuiceFX.CardDrawn();
         HandUIManager.Instance.RefreshHand();
 
         int stillNeeded = Mathf.Max(0, human.hand.maxHandSize - human.hand.hand.Count);
         if (stillNeeded > 0 && GameManager.Instance.DrawPileCount > 0)
-            UIManager.Instance.UpdateStatus("Drew a card! Draw " + stillNeeded + " more, then click End Turn.");
+            UIManager.Instance.UpdateStatus("Drew a card! Draw " + stillNeeded + " more before ending your turn.");
         else
             UIManager.Instance.UpdateStatus("Hand full! Click End Turn when ready.");
     }

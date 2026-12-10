@@ -33,6 +33,10 @@ public class CardGlow : MonoBehaviour
         halo.color         = glowColor;
     }
 
+    // The glow is switched with enabled (HandUIManager.SetGlow); the halo follows it.
+    void OnEnable()  { if (halo != null) halo.gameObject.SetActive(true); }
+    void OnDisable() { if (halo != null) halo.gameObject.SetActive(false); }
+
     void Update()
     {
         if (halo == null) return;

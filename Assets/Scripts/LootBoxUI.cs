@@ -28,6 +28,11 @@ public class LootBoxUI : MonoBehaviour
     public Image chestImage;     // the closed chest, shown before opening
     bool Pixel => chestImage != null;
 
+    // Built in code the first time it's needed — asks before equipping a new prize
+    // instead of doing it automatically.
+    GameObject equipButtonObj;
+    TMP_Text   equipButtonLabel;
+
     void Awake()
     {
         Instance = this;
@@ -41,6 +46,7 @@ public class LootBoxUI : MonoBehaviour
 
     public void Open()
     {
+        StyleOpenAsSkateboard();
         if (panel != null)
         {
             ShowBackdrop();
@@ -95,6 +101,7 @@ public class LootBoxUI : MonoBehaviour
         if (balanceLabel!= null) balanceLabel.text = Pixel ? Economy.Coins.ToString() : "Your balance: " + Economy.Coins + " " + Economy.TokenName;
         if (resultLabel != null) resultLabel.text  = "Press OPEN to try your luck!";
         if (colorSwatch != null) colorSwatch.gameObject.SetActive(false);
+        HideEquip();
         if (Pixel)
         {
             chestImage.gameObject.SetActive(true);
@@ -112,9 +119,11 @@ public class LootBoxUI : MonoBehaviour
         string odds = left > 0
             ? "1 of " + left + " items you don't own · " + (100f / left).ToString("0.#") + "% chance each"
             : "You own every item. Opening gives 100 tokens.";
+        int free = LootBoxManager.FreeBoxes;
+        string freeLine = free > 0 ? "You have " + free + " FREE box" + (free > 1 ? "es" : "") + "!\n" : "";
         costLabel.text = Pixel
-            ? "Win a random item you don't own!\n<size=80%><color=#BEC3D2>" + odds + "</color></size>"
-            : "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName + "\n" + odds;
+            ? freeLine + "Win a random item you don't own!\n<size=80%><color=#BEC3D2>" + odds + "</color></size>"
+            : (free > 0 ? freeLine : "Cost: " + LootBoxManager.Cost + " " + Economy.TokenName + "\n") + odds;
     }
 
     // The odds line on its own (shown under the prize too).
@@ -139,6 +148,8 @@ public class LootBoxUI : MonoBehaviour
 
         if (balanceLabel != null)
             balanceLabel.text = Pixel ? Economy.Coins.ToString() : "Your balance: " + Economy.Coins + " " + Economy.TokenName;
+
+        HideEquip();
 
         if (result.consolation)
         {
@@ -167,6 +178,10 @@ public class LootBoxUI : MonoBehaviour
                 colorSwatch.preserveAspect = art != null;
                 colorSwatch.color = art != null ? Color.white : prize.previewColor;
                 colorSwatch.gameObject.SetActive(true);
+                // the gold sparkle (ChestGlow) used to draw on top of the prize — put the prize in front
+                Transform glow = colorSwatch.transform.parent != null ? colorSwatch.transform.parent.Find("ChestGlow") : null;
+                if (glow != null && glow.GetSiblingIndex() > colorSwatch.transform.GetSiblingIndex())
+                    colorSwatch.transform.SetSiblingIndex(glow.GetSiblingIndex());
             }
             if (Pixel)
             {
@@ -185,6 +200,145 @@ public class LootBoxUI : MonoBehaviour
             if (costLabel != null) costLabel.gameObject.SetActive(false);
         }
 
+        if (!result.consolation)
+            ShowEquipButton(result.prize);
+
         RefreshButton();
+    }
+
+    // ── Skateboard buttons ───────────────────────────────────────
+    // OPEN and EQUIP use the same deck + wheels art as the CLOSE button (like every other
+    // menu button). While EQUIP is showing, the two sit side by side, centred as a pair.
+
+    bool openStyled;
+    Vector2 openHome;
+    const float PairGap = 32f;
+
+    RectTransform CloseTemplate()
+    {
+        if (panel == null) return null;
+        Transform t = panel.transform.Find("Safe/CloseBtn");
+        return t as RectTransform;
+    }
+
+    void StyleOpenAsSkateboard()
+    {
+        if (openStyled || openButton == null) return;
+        RectTransform close = CloseTemplate();
+        if (close == null) return;
+        openStyled = true;
+
+        RectTransform ort = (RectTransform)openButton.transform;
+        openHome = ort.anchoredPosition;
+
+        Image openImg = openButton.GetComponent<Image>();
+        Image closeImg = close.GetComponent<Image>();
+        if (openImg != null && closeImg != null)
+        {
+            openImg.sprite = closeImg.sprite;
+            openImg.type = closeImg.type;
+            openImg.pixelsPerUnitMultiplier = closeImg.pixelsPerUnitMultiplier;
+            openImg.preserveAspect = closeImg.preserveAspect;
+        }
+        ort.sizeDelta = new Vector2(close.rect.width, close.rect.height);   // same size as CLOSE / EQUIP
+
+        Transform wheels = close.Find("Wheels");
+        if (wheels != null)
+        {
+            Transform w = Instantiate(wheels.gameObject, ort).transform;
+            w.name = "Wheels";
+            w.SetAsFirstSibling();
+        }
+
+        // "OPEN" on the left half of the deck, coin + price on the right half
+        // (the deck is the 36%–80% band of the button, above the wheels)
+        const float deckY = 12f;
+        var txt = ort.Find("Text") as RectTransform;
+        if (txt != null)
+        {
+            txt.anchorMin = new Vector2(0.06f, 0.36f); txt.anchorMax = new Vector2(0.5f, 0.8f);
+            txt.offsetMin = txt.offsetMax = Vector2.zero;
+            var t = txt.GetComponent<TMP_Text>();
+            if (t != null) { t.alignment = TextAlignmentOptions.Right; t.textWrappingMode = TextWrappingModes.NoWrap; }
+        }
+        var coin = ort.Find("CostCoin") as RectTransform;
+        if (coin != null)
+        {
+            coin.anchorMin = coin.anchorMax = new Vector2(0.5f, 0.5f);
+            coin.pivot = new Vector2(0f, 0.5f);
+            coin.anchoredPosition = new Vector2(18f, deckY);
+            coin.sizeDelta = new Vector2(44f, 44f);
+        }
+        var cost = ort.Find("Cost") as RectTransform;
+        if (cost != null)
+        {
+            cost.anchorMin = cost.anchorMax = new Vector2(0.5f, 0.5f);
+            cost.pivot = new Vector2(0f, 0.5f);
+            cost.anchoredPosition = new Vector2(70f, deckY);
+            cost.sizeDelta = new Vector2(150f, 56f);
+            var t = cost.GetComponent<TMP_Text>();
+            if (t != null) { t.alignment = TextAlignmentOptions.Left; t.textWrappingMode = TextWrappingModes.NoWrap; }
+        }
+    }
+
+    // EQUIP: a copy of the CLOSE skateboard, green.
+    void EnsureEquipButton()
+    {
+        if (equipButtonObj != null || openButton == null) return;
+        RectTransform close = CloseTemplate();
+        Transform parent = openButton.transform.parent;
+        if (close == null || parent == null) return;
+
+        equipButtonObj = Instantiate(close.gameObject, parent);
+        equipButtonObj.name = "EquipButton";
+        Button b = equipButtonObj.GetComponent<Button>();
+        if (b != null) b.onClick = new Button.ButtonClickedEvent();   // drop the copied CLOSE action
+        Image bg = equipButtonObj.GetComponent<Image>();
+        if (bg != null) bg.color = new Color(0.20f, 0.62f, 0.30f, 1f);
+        equipButtonLabel = equipButtonObj.GetComponentInChildren<TMP_Text>(true);
+
+        RectTransform ort = (RectTransform)openButton.transform;
+        RectTransform rt = (RectTransform)equipButtonObj.transform;
+        rt.anchorMin = rt.anchorMax = ort.anchorMin;
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        equipButtonObj.SetActive(false);
+    }
+
+    void ShowEquipButton(ShopItem prize)
+    {
+        if (prize == null) return;
+        EnsureEquipButton();
+        if (equipButtonObj == null) return;
+
+        // centre OPEN + EQUIP as a pair
+        RectTransform ort = (RectTransform)openButton.transform;
+        RectTransform ert = (RectTransform)equipButtonObj.transform;
+        float ow = ort.rect.width, ew = ert.rect.width;
+        float total = ow + PairGap + ew;
+        float left = openHome.x - total * 0.5f;
+        ort.anchoredPosition = new Vector2(left + ow * 0.5f, openHome.y);
+        ert.anchoredPosition = new Vector2(left + ow + PairGap + ew * 0.5f, openHome.y);
+
+        equipButtonObj.SetActive(true);
+        equipButtonObj.transform.SetAsLastSibling();
+        if (equipButtonLabel != null) equipButtonLabel.text = "EQUIP";
+
+        Button btn = equipButtonObj.GetComponent<Button>();
+        btn.interactable = true;
+        btn.onClick.RemoveAllListeners();
+        ShopItem captured = prize;
+        btn.onClick.AddListener(() =>
+        {
+            ShopInventory.Equip(captured);
+            if (equipButtonLabel != null) equipButtonLabel.text = "EQUIPPED!";
+            btn.interactable = false;
+        });
+    }
+
+    // Hides EQUIP and puts OPEN back in the middle.
+    void HideEquip()
+    {
+        if (equipButtonObj != null) equipButtonObj.SetActive(false);
+        if (openStyled && openButton != null) ((RectTransform)openButton.transform).anchoredPosition = openHome;
     }
 }

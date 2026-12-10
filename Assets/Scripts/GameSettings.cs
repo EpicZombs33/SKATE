@@ -21,7 +21,9 @@ public static class GameSettings
 
     public static Difficulty Difficulty
     {
-        get => (Difficulty)PlayerPrefs.GetInt(DifficultyKey, (int)Difficulty.Medium);
+        // During a Tour match the level decides; your own menu pick stays saved.
+        get => TourData.IsActive ? TourData.Active.difficulty
+                                 : (Difficulty)PlayerPrefs.GetInt(DifficultyKey, (int)Difficulty.Medium);
         set
         {
             PlayerPrefs.SetInt(DifficultyKey, (int)value);
@@ -36,7 +38,8 @@ public static class GameSettings
     /// </summary>
     public static int Opponents
     {
-        get => Mathf.Clamp(PlayerPrefs.GetInt(OpponentsKey, 3), 1, 3);
+        get => TourData.IsActive ? Mathf.Clamp(TourData.Active.opponents, 1, 3)
+                                 : Mathf.Clamp(PlayerPrefs.GetInt(OpponentsKey, 3), 1, 3);
         set
         {
             PlayerPrefs.SetInt(OpponentsKey, Mathf.Clamp(value, 1, 3));

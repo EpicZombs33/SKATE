@@ -51,6 +51,9 @@ public class AchievementListUI : MonoBehaviour
     public Color unlockedColor = new Color(1f, 0.84f, 0.30f);   // gold
     public Color lockedColor   = new Color(1f, 1f, 1f, 0.35f);  // dimmed
 
+    float prevTimeScale = 1f;
+    bool  pausedByMe;
+
     void Awake()
     {
         // Start hidden
@@ -67,12 +70,32 @@ public class AchievementListUI : MonoBehaviour
         }
         Build();
         if (openButton != null) openButton.SetActive(false);
+
+        // Pause the game while browsing achievements (same as the Pause menu) — otherwise
+        // the AI keeps taking its turns behind the panel while you're looking at it.
+        if (Time.timeScale > 0f)
+        {
+            prevTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+            pausedByMe = true;
+        }
     }
 
     public void Close()
     {
         if (panel != null) panel.SetActive(false);
         if (openButton != null) openButton.SetActive(true);
+
+        if (pausedByMe)
+        {
+            Time.timeScale = prevTimeScale;
+            pausedByMe = false;
+        }
+    }
+
+    void OnDisable()
+    {
+        if (pausedByMe) { Time.timeScale = prevTimeScale; pausedByMe = false; }
     }
 
     public void Toggle()

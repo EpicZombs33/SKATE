@@ -87,6 +87,51 @@ public class TableJuice : MonoBehaviour
         PulseOnE();
         HighlightTurn(gm);
         UpdateShieldBadges(gm);
+        UpdateSetterTag(gm);
+    }
+
+    // ── SETTER tag: a gold label on the seat of whoever set the trick everyone has to match ──
+    GameObject setterTag;
+    int setterAt = -2;
+    void UpdateSetterTag(GameManager gm)
+    {
+        var tm = gm.turnManager;
+        int who = (tm != null && !gm.gameOver && tm.GetLastTrickPlayed() != null) ? tm.GetLastTrickOriginatorIndex() : -1;
+        RectTransform ring = who >= 0 ? AvatarOf(who) : null;
+        if (ring == null) who = -1;
+
+        if (who != setterAt)
+        {
+            setterAt = who;
+            if (who < 0) { if (setterTag != null) setterTag.SetActive(false); }
+            else
+            {
+                if (setterTag == null)
+                {
+                    setterTag = new GameObject("SetterTag", typeof(RectTransform), typeof(Image));
+                    var img = setterTag.GetComponent<Image>();
+                    img.sprite = tile; img.type = Image.Type.Sliced;
+                    img.color = new Color(1f, 0.8f, 0.16f); img.raycastTarget = false;
+                    var t = MakeText(setterTag.transform, "SETTER", 28, new Color(0.1f, 0.1f, 0.12f));
+                    ((RectTransform)t.transform).offsetMin = Vector2.zero;
+                }
+                setterTag.transform.SetParent(ring, false);
+                var rt = (RectTransform)setterTag.transform;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = Vector2.zero;
+                rt.sizeDelta = new Vector2(150, 44);
+                rt.localScale = Vector3.one;
+                // top centre of the seat ring, unless that would poke off the top of the screen
+                // (the AI sitting at the top) -- then bottom centre instead
+                var rc = new Vector3[4];
+                ring.GetWorldCorners(rc);
+                float tagHalf = 22f * (rc[1].y - rc[0].y) / Mathf.Max(1f, ring.rect.height);
+                bool roomOnTop = rc[1].y + tagHalf <= Screen.safeArea.yMax;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, roomOnTop ? 1f : 0f);
+                setterTag.transform.SetAsLastSibling();
+                setterTag.SetActive(true);
+            }
+        }
     }
 
     // ── whose turn ───────────────────────────────────────────────
@@ -223,8 +268,60 @@ public class TableJuice : MonoBehaviour
         }
     }
 
-    public void Say(int playerIndex, string line) => Enqueue(SayRoutine(playerIndex, line, 1.8f));
-    public void SayFor(int playerIndex, string line, float hold) => Enqueue(SayRoutine(playerIndex, line, hold));
+    // A SayFor reveal (Peek) is protected for its full hold time — ordinary trash talk
+    // (Say) won't stomp over it and cut it short before the player gets to read it.
+    readonly Dictionary<int, float> protectedUntil = new Dictionary<int, float>();
+
+    public void Say(int playerIndex, string line)
+    {
+        if (protectedUntil.TryGetValue(playerIndex, out float until) && Time.unscaledTime < until)
+            return;
+        Enqueue(SayRoutine(playerIndex, line, 3.2f));   // was 1.8s — too quick to read
+    }
+
+    public void SayFor(int playerIndex, string line, float hold)
+    {
+        protectedUntil[playerIndex] = Time.unscaledTime + hold;
+        Enqueue(SayRoutine(playerIndex, line, hold));
+    }
+
+    // Shows a bubble that stays open indefinitely (Peek) instead of on a timer --
+    // call ClearHeldBubble (or ClearAllHeldBubbles) to dismiss it, e.g. when the turn
+    // that used Peek ends. Bypasses the normal queue/auto-fade so there's no coroutine
+    // racing ClearHeldBubble over the same bubble.
+    public void SayUntilCleared(int playerIndex, string line)
+    {
+        if (thinking.TryGetValue(playerIndex, out var th) && th != null) { Destroy(th); thinking.Remove(playerIndex); }
+        if (bubbles.TryGetValue(playerIndex, out var old) && old != null) Destroy(old);
+        GameObject go = BubbleAt(playerIndex, line, 0);
+        if (go == null) return;
+        bubbles[playerIndex] = go;
+        protectedUntil[playerIndex] = float.MaxValue;
+        StartCoroutine(Scale((RectTransform)go.transform, 0f, 1f, 0.12f));
+    }
+
+    public void ClearHeldBubble(int playerIndex)
+    {
+        protectedUntil.Remove(playerIndex);
+        if (!bubbles.TryGetValue(playerIndex, out var go) || go == null) return;
+        bubbles.Remove(playerIndex);
+        StartCoroutine(FadeThenDestroy(go));
+    }
+
+    public void ClearAllHeldBubbles()
+    {
+        if (protectedUntil.Count == 0) return;
+        var held = new List<int>();
+        foreach (var kv in protectedUntil)
+            if (kv.Value == float.MaxValue) held.Add(kv.Key);
+        foreach (int i in held) ClearHeldBubble(i);
+    }
+
+    IEnumerator FadeThenDestroy(GameObject go)
+    {
+        yield return Fade(go, 0.25f);
+        if (go != null) Destroy(go);
+    }
 
     IEnumerator SayRoutine(int i, string line, float hold)
     {
@@ -243,6 +340,10 @@ public class TableJuice : MonoBehaviour
     }
 
     // A white speech bubble beside AI i's avatar (minWidth keeps the "..." bubble steady).
+    // Long lines (e.g. a Peek reveal listing a whole hand) wrap and clamp to MaxBubbleWidth
+    // instead of running off as a single unreadable line that overflows the screen edge.
+    const float MaxBubbleWidth = 560f;
+
     GameObject BubbleAt(int i, string line, float minWidth)
     {
         RectTransform ring = AvatarOf(i);
@@ -252,10 +353,21 @@ public class TableJuice : MonoBehaviour
         var img = go.GetComponent<Image>();
         img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 0.125f;
         img.color = Color.white; img.raycastTarget = false;
-        var txt = MakeText(go.transform, line, 26, new Color(0.10f, 0.11f, 0.18f));
+        var txt = MakeText(go.transform, line, 34, new Color(0.10f, 0.11f, 0.18f));   // was 26 — too small
         Vector2 pref = txt.GetPreferredValues(line);
         var rt = (RectTransform)go.transform;
-        rt.sizeDelta = new Vector2(Mathf.Max(minWidth, pref.x + 40), 64);
+
+        float width = Mathf.Max(minWidth, pref.x + 44);
+        float height = 80;
+        if (width > MaxBubbleWidth)
+        {
+            width = MaxBubbleWidth;
+            txt.textWrappingMode = TextWrappingModes.Normal;
+            Vector2 wrapped = txt.GetPreferredValues(line, width - 44, 0f);
+            height = Mathf.Max(80, wrapped.y + 28);
+        }
+        rt.sizeDelta = new Vector2(width, height);
+
         Vector3 local = transform.InverseTransformPoint(ring.position);
         float side = local.x > 0 ? -1 : 1;                        // seats on the right talk to the left
         float half = ring.rect.width * 0.5f;
@@ -263,6 +375,20 @@ public class TableJuice : MonoBehaviour
         rt.pivot = new Vector2(side > 0 ? 0 : 1, 0.5f);
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = new Vector2(local.x + side * (half + 12), local.y + 24);
+
+        // keep the whole bubble on screen horizontally, whatever its width or the seat offset above
+        var parentRT = GetComponent<RectTransform>();
+        if (parentRT != null)
+        {
+            float halfParent = parentRT.rect.width * 0.5f;
+            const float margin = 12f;
+            float left, right;
+            if (rt.pivot.x <= 0.01f) { left = rt.anchoredPosition.x; right = left + width; }
+            else                     { right = rt.anchoredPosition.x; left = right - width; }
+            if (right > halfParent - margin) rt.anchoredPosition -= new Vector2(right - (halfParent - margin), 0);
+            if (left < -halfParent + margin) rt.anchoredPosition += new Vector2((-halfParent + margin) - left, 0);
+        }
+
         return go;
     }
 
@@ -277,18 +403,23 @@ public class TableJuice : MonoBehaviour
         go.transform.SetParent(transform, false);
         var img = go.GetComponent<Image>();
         img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 0.125f;
-        img.color = new Color(0.89f, 0.23f, 0.31f); img.raycastTarget = false;
-        MakeText(go.transform, letter, 72, Color.white);
+        // Same color as the letter tracker skin from the shop (Classic red, Mono, Ice, Gold...).
+        ShopItem skin = ShopInventory.GetEquipped(ShopCategory.TrackerSkin);
+        Color stampCol = skin != null ? skin.previewColor : new Color(0.89f, 0.23f, 0.31f);
+        float lum = 0.299f * stampCol.r + 0.587f * stampCol.g + 0.114f * stampCol.b;
+        Color letterCol = lum > 0.65f ? new Color(0.1f, 0.1f, 0.14f) : Color.white;   // dark letter on light colors
+        img.color = stampCol; img.raycastTarget = false;
+        MakeText(go.transform, letter, 124, letterCol);      // bigger + more noticeable (was 72)
         var rt = (RectTransform)go.transform;
-        rt.sizeDelta = new Vector2(88, 96);
+        rt.sizeDelta = new Vector2(150, 164);                  // was 88 x 96
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = transform.InverseTransformPoint(letters.transform.position);
         rt.localRotation = Quaternion.Euler(0, 0, Random.Range(-10f, 10f));
 
         SoundManager.Instance?.PlayCardPlayed();
-        yield return Scale(rt, 2.4f, 1f, 0.14f);                 // slam
-        if (plate != null) StartCoroutine(Shake(plate, 10f, 0.25f));
-        float t = 0; while (t < 0.55f) { t += Time.unscaledDeltaTime; yield return null; }
+        yield return Scale(rt, 3.2f, 1f, 0.16f);                 // slam
+        if (plate != null) StartCoroutine(Shake(plate, 18f, 0.35f));
+        float t = 0; while (t < 1.1f) { t += Time.unscaledDeltaTime; yield return null; }   // stays up longer (was 0.55s)
         yield return Fade(go, 0.3f);
         Destroy(go);
     }
