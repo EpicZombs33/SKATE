@@ -131,8 +131,27 @@ public class PowerUpManager : MonoBehaviour
         for (int i = 1; i < players.Count; i++)
             if (!players[i].isEliminated) alive.Add(i);
 
-        if (alive.Count == 0) { UIManager.Instance.UpdateStatus("No opponents left to peek at."); return; }
-        int ti = alive[Random.Range(0, alive.Count)];
+        if (alive.Count == 0) { pendingId = null; UIManager.Instance.UpdateStatus("No opponents left to peek at."); return; }
+        if (alive.Count > 1)
+        {
+            var choices = new System.Collections.Generic.List<Player>();
+            foreach (int a in alive) choices.Add(players[a]);
+            string id = pendingId;
+            Transform anchor = UIManager.Instance != null && UIManager.Instance.statusText != null
+                             ? UIManager.Instance.statusText.transform : transform;   // the game's main canvas
+            bool shown = SwapPicker.Show(anchor, choices,
+                p => { pendingId = id; DoPeek(players.IndexOf(p)); },
+                () => { pendingId = null; },
+                "WHO DO YOU PEEK AT?", "See every card in their hand.");
+            if (shown) return;
+        }
+        DoPeek(alive[Random.Range(0, alive.Count)]);
+    }
+
+    void DoPeek(int ti)
+    {
+        var players = GameManager.Instance.players;
+        if (ti < 0 || ti >= players.Count) { pendingId = null; return; }
         Player target = players[ti];
 
         ShopInventory.UseConsumable("pu_peek");
@@ -191,6 +210,7 @@ public class PowerUpManager : MonoBehaviour
         you.waxCharges += LandingChance.WaxTricks;
         UIManager.Instance.UpdateStatus("Board Wax! +" + LandingChance.WaxBonus + "% to land your next " + LandingChance.WaxTricks + " tricks.");
         AchievementManager.Instance?.OnWaxUsed();
+        DailyManager.Instance?.OnWaxUsed();
         if (HandUIManager.Instance != null) HandUIManager.Instance.RefreshHand();   // cards show the new %
         RefreshBar();
         OnActivated();

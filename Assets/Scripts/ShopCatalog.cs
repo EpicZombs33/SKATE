@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum ShopCategory { CardBack, TableTheme, CardTheme, TrackerSkin, PowerUp, Skater, Deck, Trucks, Wheels }
+public enum ShopCategory { CardBack, TableTheme, CardTheme, TrackerSkin, PowerUp, Skater, Deck, Trucks, Wheels, Hat, Bundle }
 
 /// <summary>
 /// One purchasable item. The first item listed in each category is the FREE default
@@ -47,9 +47,11 @@ public static class ShopCatalog
         new ShopItem("back_flames",    "Flames",    ShopCategory.CardBack, 600,  new Color(0.90f, 0.35f, 0.12f)),
         new ShopItem("back_lightning", "Lightning", ShopCategory.CardBack, 800,  new Color(1.00f, 0.85f, 0.25f)),
         new ShopItem("back_galaxy",    "Galaxy",    ShopCategory.CardBack, 1100, new Color(0.45f, 0.25f, 0.75f)),
+        new ShopItem("back_holiday",   "Christmas", ShopCategory.CardBack, 5000, new Color(0.13f, 0.45f, 0.27f)),   // Christmas bundle (holiday event)
+        new ShopItem("back_og_tester", "OG Tester", ShopCategory.CardBack, 5000, new Color(0.95f, 0.78f, 0.25f)),   // testers only (see IsExclusive)
 
         // ── Table / background themes ──
-        new ShopItem("table_wood",     "Wood Ramp",    ShopCategory.TableTheme, 0,    new Color(0.29f, 0.20f, 0.14f)),   // default (first listed)
+        new ShopItem("table_wood",     "Wood Ramp",    ShopCategory.TableTheme, 0,    new Color(0.59f, 0.40f, 0.21f)),   // default (first listed)
         new ShopItem("table_midnight", "Midnight",     ShopCategory.TableTheme, 0,    new Color(0.05f, 0.06f, 0.10f)),
         new ShopItem("table_street",   "Street",       ShopCategory.TableTheme, 250,  new Color(0.14f, 0.14f, 0.15f)),
         new ShopItem("table_concrete", "Skatepark",    ShopCategory.TableTheme, 300,  new Color(0.24f, 0.25f, 0.29f)),
@@ -63,6 +65,13 @@ public static class ShopCatalog
         new ShopItem("table_snow",      "Snow Park",    ShopCategory.TableTheme, 700,  new Color(0.59f, 0.67f, 0.80f)),
         new ShopItem("table_boardwalk", "Boardwalk",    ShopCategory.TableTheme, 750,  new Color(0.66f, 0.44f, 0.27f)),
         new ShopItem("table_desert",    "Desert Ditch", ShopCategory.TableTheme, 800,  new Color(0.62f, 0.56f, 0.48f)),
+        new ShopItem("table_holiday",   "Holiday",      ShopCategory.TableTheme, 650,  new Color(0.15f, 0.20f, 0.40f)),
+        new ShopItem("table_schoolyard", "School Yard", ShopCategory.TableTheme, 450, new Color(0.30f, 0.33f, 0.34f)),
+        new ShopItem("table_plaza", "Downtown Plaza", ShopCategory.TableTheme, 550, new Color(0.56f, 0.60f, 0.64f)),
+        new ShopItem("table_autumn", "Autumn Park", ShopCategory.TableTheme, 700, new Color(0.81f, 0.77f, 0.53f)),
+        new ShopItem("table_trainyard", "Train Yard", ShopCategory.TableTheme, 850, new Color(0.67f, 0.62f, 0.55f)),
+        new ShopItem("table_rainy", "Rainy Street", ShopCategory.TableTheme, 950, new Color(0.09f, 0.14f, 0.20f)),
+        new ShopItem("table_neon", "Neon Arcade", ShopCategory.TableTheme, 1100, new Color(0.13f, 0.02f, 0.24f)),
 
         // ── Card front color themes (first = current card background, #111827) ──
         new ShopItem("card_classic", "Classic", ShopCategory.CardTheme, 0,    new Color(0.067f, 0.094f, 0.153f)),
@@ -92,6 +101,21 @@ public static class ShopCatalog
         new ShopItem("skater_green",   "Green",   ShopCategory.Skater, 550,  new Color(0.55f, 1.00f, 0.60f)),
         new ShopItem("skater_shadow",  "Shadow",  ShopCategory.Skater, 900,  new Color(0.45f, 0.45f, 0.55f)),
         new ShopItem("skater_gold",    "Gold",    ShopCategory.Skater, 1300, new Color(1.00f, 0.85f, 0.40f)),
+        new ShopItem("skater_orange",  "Orange",  ShopCategory.Skater, 450,  new Color(0.94f, 0.51f, 0.16f)),
+        new ShopItem("skater_pink",    "Pink",    ShopCategory.Skater, 450,  new Color(0.94f, 0.43f, 0.67f)),
+        new ShopItem("skater_teal",    "Teal",    ShopCategory.Skater, 550,  new Color(0.16f, 0.67f, 0.67f)),
+        new ShopItem("skater_purple",  "Purple",  ShopCategory.Skater, 650,  new Color(0.55f, 0.31f, 0.82f)),
+        new ShopItem("skater_white",   "White",   ShopCategory.Skater, 650,  new Color(0.93f, 0.93f, 0.94f)),
+
+        // ── Hats (drawn on your pixel skater; Default = your skater's own look) ──
+        new ShopItem("hat_default",      "Default",       ShopCategory.Hat, 0,    new Color(1.00f, 1.00f, 1.00f)),
+        new ShopItem("hat_none",         "No Hat",        ShopCategory.Hat, 100,  new Color(0.60f, 0.60f, 0.60f)),
+        new ShopItem("hat_beanie_red",    "Red Beanie",    ShopCategory.Hat, 300,  new Color(0.84f, 0.17f, 0.22f)),
+        new ShopItem("hat_beanie_orange", "Orange Beanie", ShopCategory.Hat, 300,  new Color(0.94f, 0.51f, 0.16f)),
+        new ShopItem("hat_cap_green",     "Green Cap",     ShopCategory.Hat, 350,  new Color(0.24f, 0.69f, 0.35f)),
+        new ShopItem("hat_cap_back",      "Backwards Cap", ShopCategory.Hat, 450,  new Color(0.24f, 0.47f, 0.86f)),
+        new ShopItem("bundle_xmas",       "Christmas Bundle", ShopCategory.Bundle, 2500, new Color(0.80f, 0.14f, 0.20f)),   // see ShopBundles
+        new ShopItem("hat_santa",         "Santa Hat",     ShopCategory.Hat, 5000, new Color(0.84f, 0.14f, 0.19f)),   // Christmas bundle
 
         // ── Deck skins (full-board sprite swap; art goes in Resources/SkaterAnimations/<id>/<trick>/) ──
         // Classic is the free default — uses the base SkaterAnimations/<trick>/ folder.
@@ -114,11 +138,19 @@ public static class ShopCatalog
         new ShopItem("deck_royal",    "Royal",    ShopCategory.Deck, 900,  new Color(0.40f, 0.15f, 0.75f)),
         new ShopItem("deck_cherry",   "Cherry",   ShopCategory.Deck, 600,  new Color(0.75f, 0.10f, 0.15f)),
         new ShopItem("deck_shadow",   "Shadow",   ShopCategory.Deck, 800,  new Color(0.35f, 0.35f, 0.40f)),
+        new ShopItem("deck_holiday",  "Gingerbread", ShopCategory.Deck, 5000, new Color(0.59f, 0.36f, 0.19f)),   // Christmas bundle (holiday event)
+        // Christmas decks: in the shop only until the holiday event ends (see IsSeasonOver)
+        new ShopItem("deck_xmas_candy",   "Candy Cane",   ShopCategory.Deck, 600, new Color(0.84f, 0.14f, 0.19f)),
+        new ShopItem("deck_xmas_present", "Present",      ShopCategory.Deck, 600, new Color(0.11f, 0.47f, 0.25f)),
+        new ShopItem("deck_xmas_sweater", "Ugly Sweater", ShopCategory.Deck, 650, new Color(0.84f, 0.14f, 0.19f)),
+        new ShopItem("deck_xmas_lights",  "Xmas Lights",  ShopCategory.Deck, 700, new Color(0.11f, 0.43f, 0.25f)),
+        new ShopItem("deck_xmas_night",   "Snowy Night",  ShopCategory.Deck, 700, new Color(0.09f, 0.13f, 0.28f)),
 
         // ── Trucks color (tints the board overlay layer) ──
         new ShopItem("trucks_silver", "Classic", ShopCategory.Trucks, 0,  new Color(0.27f, 0.47f, 0.69f)),   // free default = the original blue trucks
         new ShopItem("trucks_chrome", "Silver", ShopCategory.Trucks, 200, new Color(0.88f, 0.88f, 0.92f)),
         new ShopItem("trucks_black",  "Black",  ShopCategory.Trucks, 300, new Color(0.18f, 0.18f, 0.20f)),
+        new ShopItem("trucks_xmas",   "Candy Cane", ShopCategory.Trucks, 5000, new Color(0.86f, 0.16f, 0.22f)),   // Christmas bundle
         new ShopItem("trucks_gold",   "Gold",   ShopCategory.Trucks, 500, new Color(0.88f, 0.68f, 0.15f)),
         new ShopItem("trucks_teal",   "Teal",   ShopCategory.Trucks, 700, new Color(0.18f, 0.65f, 0.65f)),
         new ShopItem("trucks_red",    "Red",    ShopCategory.Trucks, 900, new Color(0.78f, 0.15f, 0.15f)),
@@ -131,7 +163,28 @@ public static class ShopCatalog
         new ShopItem("wheels_green",  "Green",  ShopCategory.Wheels, 400, new Color(0.30f, 0.85f, 0.40f)),
         new ShopItem("wheels_purple", "Purple", ShopCategory.Wheels, 600, new Color(0.65f, 0.25f, 0.90f)),
         new ShopItem("wheels_gold",   "Gold",   ShopCategory.Wheels, 900, new Color(0.95f, 0.78f, 0.20f)),
+        new ShopItem("wheels_xmas",   "Holly",  ShopCategory.Wheels, 5000, new Color(0.20f, 0.70f, 0.35f)),   // Christmas bundle
     };
+
+    /// <summary>Items you can't buy or win from loot boxes (the closed-test reward). Hidden in the shop unless owned.</summary>
+    /// <summary>Limited-time items: shown in the LIMITED tab (and their own tab) while the event runs.</summary>
+    public static bool IsLimited(ShopItem it) =>
+        it != null && (it.category == ShopCategory.Bundle || it.id.StartsWith("deck_xmas_") || it.id == "table_holiday");
+
+    /// <summary>Limited item whose season is over (hidden from the shop and loot boxes unless owned).</summary>
+    public static bool IsSeasonOver(ShopItem it) => IsLimited(it) && it.category != ShopCategory.Bundle && !HolidayEvent.Active;
+
+    /// <summary>Anything limited for sale right now? (the LIMITED tab hides when not)</summary>
+    public static bool AnyLimitedNow() => HolidayEvent.Active;
+
+    /// <summary>"5 days left" / "Last day!"</summary>
+    public static string LeavesText()
+    {
+        int d = HolidayEvent.DaysLeft;
+        return d <= 1 ? "Last day!" : d + " days left";
+    }
+
+    public static bool IsExclusive(ShopItem it) => it != null && (it.id == "back_og_tester" || HolidayEvent.IsBundleItem(it.id));
 
     public static string CategoryName(ShopCategory c)
     {
@@ -142,10 +195,12 @@ public static class ShopCatalog
             case ShopCategory.CardTheme:   return "Card Theme";
             case ShopCategory.TrackerSkin: return "Tracker Skin";
             case ShopCategory.PowerUp:     return "Power-up";
-            case ShopCategory.Skater:      return "Skater";
+            case ShopCategory.Skater:      return "Outfit";
             case ShopCategory.Deck:        return "Deck";
             case ShopCategory.Trucks:      return "Trucks";
             case ShopCategory.Wheels:      return "Wheels";
+            case ShopCategory.Hat:         return "Hat";
+            case ShopCategory.Bundle:      return "Limited";
             default:                       return c.ToString();
         }
     }

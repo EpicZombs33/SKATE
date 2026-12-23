@@ -71,6 +71,10 @@ public static class LootBoxManager
         {
             if (item.price == 0)    continue;   // skip free defaults
             if (item.consumable)    continue;   // skip power-ups
+            if (item.category == ShopCategory.Bundle) continue;   // bundles are bought, not won
+            if (item.category == ShopCategory.CardTheme) continue;   // card themes are out of the shop for now
+            if (ShopCatalog.IsSeasonOver(item)) continue;           // Christmas decks after Jan 4
+            if (ShopCatalog.IsExclusive(item)) continue;   // testers-only reward
             if (ShopInventory.IsOwned(item)) continue;
             candidates.Add(item);
         }

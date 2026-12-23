@@ -119,6 +119,8 @@ public class SettingsUI : MonoBehaviour
         Transform row = replay.parent;
         Transform credits = row.Find("CreditsButton");
         Transform reset   = row.Find("ResetButton");
+        Transform policy  = row.Find("PrivacyButton");          // the scene's privacy POLICY link (bottom row)
+        Transform close   = row.Find("SettingsCloseButton");
 
         GameObject vib = Instantiate(replay.gameObject, row);
         vib.name = "VibrationButton";
@@ -135,14 +137,43 @@ public class SettingsUI : MonoBehaviour
         }
         vibrationLabel = vib.GetComponentInChildren<TMP_Text>(true);
 
-        // four across: Credits, Replay, Vibration, Delete Data
-        Transform[] order = { credits, replay, vib.transform, reset };
-        for (int i = 0; i < order.Length; i++)
+        // PRIVACY (only for players Google says must be able to change ad consent: EEA/UK)
+        Transform privacy = null;
+        if (AdsManager.PrivacyOptionsRequired)
         {
-            var rt = order[i] as RectTransform;
-            if (rt == null) continue;
-            rt.anchoredPosition = new Vector2(-600f + i * 400f, rt.anchoredPosition.y);
-            rt.sizeDelta = new Vector2(360f, rt.sizeDelta.y);
+            GameObject pv = Instantiate(replay.gameObject, row);
+            pv.name = "AdChoicesButton";
+            var pb = pv.GetComponent<UnityEngine.UI.Button>();
+            if (pb != null)
+            {
+                pb.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+                pb.onClick.AddListener(AdsManager.ShowPrivacyOptions);
+            }
+            var pl = pv.GetComponentInChildren<TMP_Text>(true);
+            if (pl != null) { pl.textWrappingMode = TMPro.TextWrappingModes.NoWrap; pl.text = "AD CHOICES"; }
+            privacy = pv.transform;
+        }
+
+        // Two tidy rows (was five squeezed across + a second "PRIVACY" down by Close):
+        //   top:    CREDITS  TUTORIAL  VIBRATE
+        //   bottom: DELETE DATA  PRIVACY POLICY  (AD CHOICES)  CLOSE
+        var topRow = new[] { credits, replay, vib.transform };
+        var botList = new System.Collections.Generic.List<Transform> { reset, policy };
+        if (privacy != null) botList.Add(privacy);
+        botList.Add(close);
+        PlaceRow(topRow, 0.5f, -150f, 420f, 380f);
+        PlaceRow(botList.ToArray(), 0f, 32f, privacy != null ? 380f : 420f, privacy != null ? 350f : 380f);
+
+        // each button its own color so they stand out from the asphalt
+        Tint(credits,       new Color(0.25f, 0.50f, 0.95f));
+        Tint(replay,        new Color(0.22f, 0.70f, 0.35f));
+        Tint(vib.transform, new Color(0.95f, 0.55f, 0.15f));
+        Tint(policy,        new Color(0.12f, 0.62f, 0.66f));
+        Tint(privacy,       new Color(0.58f, 0.36f, 0.85f));
+        if (policy != null)
+        {
+            var t = policy.GetComponentInChildren<TMP_Text>(true);
+            if (t != null) { t.textWrappingMode = TMPro.TextWrappingModes.NoWrap; t.text = "PRIVACY POLICY"; t.enableAutoSizing = true; t.fontSizeMin = 14f; t.fontSizeMax = Mathf.Max(t.fontSize, 14f); }
         }
         UpdateVibrationLabel();
     }
@@ -152,6 +183,30 @@ public class SettingsUI : MonoBehaviour
         if (vibrationLabel == null) return;
         vibrationLabel.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         vibrationLabel.text = JuiceFX.VibrationOn ? "VIBRATE: ON" : "VIBRATE: OFF";
+    }
+
+    // lays buttons out in a centered row; anchorY 0.5 = middle of the panel, 0 = bottom edge
+    static void PlaceRow(Transform[] items, float anchorY, float y, float stepX, float width)
+    {
+        int n = 0; foreach (var t in items) if (t != null) n++;
+        int i = 0;
+        foreach (var t in items)
+        {
+            var rt = t as RectTransform;
+            if (rt == null) continue;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, anchorY);
+            rt.pivot = new Vector2(0.5f, anchorY == 0f ? 0f : 0.5f);   // bottom row sits ON the bottom edge
+            rt.anchoredPosition = new Vector2(-(n - 1) * stepX / 2f + i * stepX, y);
+            rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
+            i++;
+        }
+    }
+
+    static void Tint(Transform t, Color c)
+    {
+        if (t == null) return;
+        var img = t.GetComponent<UnityEngine.UI.Image>();
+        if (img != null) img.color = c;
     }
 
     static Transform FindDeep(Transform t, string name)

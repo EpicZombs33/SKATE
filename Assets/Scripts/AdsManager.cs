@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using GoogleMobileAds.Api;
+using GoogleMobileAds.Ump.Api;
 
 /// <summary>
 /// Rewarded ads through Google AdMob.
@@ -44,12 +45,61 @@ public class AdsManager : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+        useTestAds = false;     // release builds always show real ads, whatever the Inspector box says
+#endif
+    }
+
+    // ── Consent (Google UMP): required before ads in the EEA/UK. Set up the message in
+    //    AdMob > Privacy & messaging. Outside those regions it says "not required" and moves on. ──
+    /// <summary>True once the consent check has finished (answered, not needed, or failed).</summary>
+    public static bool ConsentDone { get; private set; }
+    bool _initStarted;
+
+    /// <summary>Show the PRIVACY button in Settings (EEA/UK players who must be able to change consent).</summary>
+    public static bool PrivacyOptionsRequired
+    {
+        get
+        {
+            try { return ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required; }
+            catch { return false; }
+        }
+    }
+
+    /// <summary>Re-opens Google's consent form so the player can change their choice.</summary>
+    public static void ShowPrivacyOptions()
+    {
+        ConsentForm.ShowPrivacyOptionsForm(err =>
+        {
+            if (err != null) Debug.LogWarning("Privacy options form: " + err.Message);
+            if (Instance != null && ConsentInformation.CanRequestAds()) Instance.InitAds();
+        });
     }
 
     void Start()
     {
         // Run AdMob callbacks on Unity's main thread so they can safely touch UI and tokens.
         MobileAds.RaiseAdEventsOnUnityMainThread = true;
+
+        // Consent from a past session is still good: start ads right away.
+        if (ConsentInformation.CanRequestAds()) InitAds();
+
+        ConsentInformation.Update(new ConsentRequestParameters(), updateErr =>
+        {
+            if (updateErr != null) Debug.LogWarning("Consent info: " + updateErr.Message);
+            ConsentForm.LoadAndShowConsentFormIfRequired(formErr =>
+            {
+                if (formErr != null) Debug.LogWarning("Consent form: " + formErr.Message);
+                ConsentDone = true;
+                if (ConsentInformation.CanRequestAds()) InitAds();
+            });
+        });
+    }
+
+    void InitAds()
+    {
+        if (_initStarted) return;
+        _initStarted = true;
         MobileAds.Initialize(status =>
         {
             _initialized = true;

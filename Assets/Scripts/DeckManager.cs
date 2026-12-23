@@ -16,8 +16,14 @@ public class DeckManager
     public static readonly string[] TrickNames =
     {
         "Ollie", "Kickflip", "Heelflip", "Pop-Shove-It", "Impossible",
-        "50-50 Grind", "5-0 Grind", "Noseslide", "Nosegrind", "Tail Grab"
+        "50-50 Grind", "5-0 Grind", "Noseslide", "Nosegrind", "Tail Grab",
+        "Varial Flip", "360 Flip", "Hardflip", "Boardslide", "Smith Grind"
     };
+
+    /// <summary>Rare pro tricks (1.0.0): fewer copies, so matching the usual tricks stays as easy as before.</summary>
+    public static readonly System.Collections.Generic.HashSet<string> ProTricks =
+        new System.Collections.Generic.HashSet<string> { "Varial Flip", "360 Flip", "Hardflip", "Boardslide", "Smith Grind" };
+    const int ProTrickCopies = 4;
 
     /// <summary>Fills <see cref="deck"/> with every card (name × count). Called once per game.</summary>
     public void BuildDeck()
@@ -26,7 +32,7 @@ public class DeckManager
 
         // --- TRICK CARDS (104 total — 10 per trick × 10 tricks, + 4 Wildcards) ---
         foreach (string trick in TrickNames)
-            AddCards(trick, CardType.Trick, "", 0, "", 10);
+            AddCards(trick, CardType.Trick, "", 0, "", ProTricks.Contains(trick) ? ProTrickCopies : 10);
 
         // Wildcard — matches ANY active trick (and any trick matches it).
         // More of them on easier difficulties: testers found matching too hard (with 6 you
@@ -36,7 +42,7 @@ public class DeckManager
         // --- OBSTACLE CARDS (24 total) — each blocks the next player from playing a trick ---
         AddCards("Work Zone",       CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 6);
         AddCards("Police",          CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 6);
-        AddCards("Granny Crossing", CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 4);
+        AddCards("Granny Crossing", CardType.Obstacle, "Next player loses their turn", 0, "", 4);
         AddCards("Grocery Cart",    CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 4);
         AddCards("Gravel",          CardType.Obstacle, "Next player cannot play a Trick card", 0, "", 4);
 
@@ -72,10 +78,11 @@ public class DeckManager
     {
         switch (GameSettings.Difficulty)
         {
-            case Difficulty.Easy:       return 14;
-            case Difficulty.Medium:     return 12;
-            case Difficulty.Hard:       return 9;
-            default:                    return 6;    // Impossible: unchanged
+            // +4 each since 1.0.0 to make up for the 20 rare pro trick cards (matching stays as easy)
+            case Difficulty.Easy:       return 18;
+            case Difficulty.Medium:     return 16;
+            case Difficulty.Hard:       return 13;
+            default:                    return 10;   // Impossible
         }
     }
 

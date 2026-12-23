@@ -13,7 +13,8 @@ public class SwapPicker : MonoBehaviour
     static GameObject openPanel;
     public static bool IsOpen => openPanel != null;
 
-    public static bool Show(Transform anchor, List<Player> choices, System.Action<Player> onPick, System.Action onCancel)
+    public static bool Show(Transform anchor, List<Player> choices, System.Action<Player> onPick, System.Action onCancel,
+                            string title = "WHO DO YOU SWAP WITH?", string sub = "You trade your whole hand with theirs.")
     {
         Close();
         Canvas canvas = anchor != null ? anchor.GetComponentInParent<Canvas>() : null;
@@ -47,8 +48,8 @@ public class SwapPicker : MonoBehaviour
         inner.offsetMin = new Vector2(8f, 8f); inner.offsetMax = new Vector2(-8f, -8f);
         inner.gameObject.AddComponent<Image>().color = new Color(0.086f, 0.094f, 0.14f);
 
-        MakeText(inner, "Title", "WHO DO YOU SWAP WITH?", 54, new Color(1f, 0.8f, 0.3f), new Vector2(0, 248), new Vector2(w - 60, 70), font);
-        MakeText(inner, "Sub", "You trade your whole hand with theirs.", 30, new Color(0.78f, 0.80f, 0.88f), new Vector2(0, 188), new Vector2(w - 60, 44), font);
+        MakeText(inner, "Title", title, 54, new Color(1f, 0.8f, 0.3f), new Vector2(0, 248), new Vector2(w - 60, 70), font);
+        MakeText(inner, "Sub", sub, 30, new Color(0.78f, 0.80f, 0.88f), new Vector2(0, 188), new Vector2(w - 60, 44), font);
 
         for (int i = 0; i < choices.Count; i++)
         {

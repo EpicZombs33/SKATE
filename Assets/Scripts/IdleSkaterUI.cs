@@ -77,8 +77,22 @@ public class IdleSkaterUI : MonoBehaviour
         }
     }
 
+    bool pixel;
+
     void Start()
     {
+        // Your pixel skater (with your deck, wheels, trucks and shirt) if their sheets are there
+        Sprite[] idle = PixelSkaterAnims.Get(PlayerProfile.Skater, "idle", true);
+        if (idle != null && idle.Length > 0)
+        {
+            Sprite[] roll = PixelSkaterAnims.Get(PlayerProfile.Skater, "roll", true);
+            pixel = true;
+            clips.Clear(); boardClips.Clear(); wheelsClips.Clear(); deckClips.Clear();
+            clips.Add(idle);
+            if (roll != null && roll.Length > 0) { clips.Add(roll); clips.Add(roll); }
+            fps = 14;
+        }
+
         ApplySkaterSkin();
 
         // Render order: board layers (back) < character < deck design (front)
@@ -93,7 +107,7 @@ public class IdleSkaterUI : MonoBehaviour
     {
         if (img == null) return;
         ShopItem skin = ShopInventory.GetEquipped(ShopCategory.Skater);
-        img.color = skin != null ? skin.previewColor : Color.white;
+        img.color = (skin != null && !pixel) ? skin.previewColor : Color.white;
 
         if (boardOverlayImage != null)
             boardOverlayImage.color = Color.white;

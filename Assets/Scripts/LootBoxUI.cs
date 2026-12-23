@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -141,9 +142,101 @@ public class LootBoxUI : MonoBehaviour
             openButton.interactable = LootBoxManager.CanOpen();
     }
 
+    // ── Opening animation (Resources/LootBox) ─────────────────────
+    // The chest shakes, light leaks out, the lid bursts open, then the prize shows with a
+    // burst in its rarity color (gray / blue / purple / gold, by price).
+    bool animating;
+    Sprite chestIdle;
+    static readonly Dictionary<string, Sprite[]> sheets = new Dictionary<string, Sprite[]>();
+
+    static Sprite[] Sheet(string path, int frame)
+    {
+        if (sheets.TryGetValue(path, out Sprite[] s)) return s;
+        Texture2D t = Resources.Load<Texture2D>(path);
+        if (t != null)
+        {
+            t.filterMode = FilterMode.Point;
+            int n = t.width / frame;
+            s = new Sprite[n];
+            for (int i = 0; i < n; i++)
+                s[i] = Sprite.Create(t, new Rect(i * frame, 0, frame, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        }
+        sheets[path] = s;
+        return s;
+    }
+
+    static string Rarity(ShopItem it)
+    {
+        if (it == null || it.price <= 350) return "common";
+        if (it.price <= 650) return "rare";
+        if (it.price <= 950) return "epic";
+        return "legendary";
+    }
+
     public void OnOpenPressed()
     {
+        if (animating) return;
         var result = LootBoxManager.Open();
+        Sprite[] chest = Pixel ? Sheet("LootBox/lootbox_open", 64) : null;
+        if (chest != null && chest.Length > 4 && !result.consolation && result.prize != null)
+        {
+            StartCoroutine(OpenAnim(result, chest));
+            return;
+        }
+        ShowResult(result);
+    }
+
+    System.Collections.IEnumerator OpenAnim(LootBoxManager.OpenResult result, Sprite[] chest)
+    {
+        animating = true;
+        if (openButton != null) openButton.interactable = false;
+        HideEquip();
+        if (colorSwatch != null) colorSwatch.gameObject.SetActive(false);
+        if (resultLabel != null) resultLabel.gameObject.SetActive(false);
+        if (costLabel != null) costLabel.gameObject.SetActive(false);
+        chestImage.gameObject.SetActive(true);
+        if (chestIdle == null) chestIdle = chestImage.sprite;
+        bool keepAspect = chestImage.preserveAspect;
+        chestImage.preserveAspect = true;
+        for (int i = 4; i < chest.Length; i++)          // frames 0-3 are the idle bob
+        {
+            chestImage.sprite = chest[i];
+            yield return new WaitForSecondsRealtime(i < 10 ? 0.07f : 0.09f);
+        }
+        chestImage.sprite = chestIdle;
+        chestImage.preserveAspect = keepAspect;
+        animating = false;
+        ShowResult(result);
+        StartCoroutine(RevealBurst(result.prize));
+    }
+
+    Image burstImg;
+    System.Collections.IEnumerator RevealBurst(ShopItem prize)
+    {
+        Sprite[] f = Sheet("LootBox/reveal_" + Rarity(prize), 64);
+        if (f == null || colorSwatch == null) yield break;
+        if (burstImg == null)
+        {
+            var go = new GameObject("RevealBurst", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(colorSwatch.transform.parent, false);
+            burstImg = go.GetComponent<Image>();
+            burstImg.raycastTarget = false;
+            burstImg.preserveAspect = true;
+        }
+        var srt = colorSwatch.rectTransform; var brt = burstImg.rectTransform;
+        brt.anchorMin = srt.anchorMin; brt.anchorMax = srt.anchorMax; brt.pivot = srt.pivot;
+        brt.anchoredPosition = srt.anchoredPosition;
+        float side = Mathf.Max(srt.rect.width, srt.rect.height) * 1.8f;
+        brt.sizeDelta = new Vector2(side, side);
+        burstImg.transform.SetSiblingIndex(colorSwatch.transform.GetSiblingIndex());   // just behind the prize
+        burstImg.gameObject.SetActive(true);
+        for (int i = 0; i < f.Length; i++) { burstImg.sprite = f[i]; yield return new WaitForSecondsRealtime(0.08f); }
+        burstImg.gameObject.SetActive(false);
+    }
+
+    void ShowResult(LootBoxManager.OpenResult result)
+    {
         UpdateCostLabel();   // odds change after every box
 
         if (balanceLabel != null)

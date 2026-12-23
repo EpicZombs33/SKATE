@@ -75,7 +75,10 @@ public class TableJuice : MonoBehaviour
             if (n > lastLetters[i])
             {
                 string letter = "SKATE".Substring(Mathf.Clamp(n - 1, 0, 4), 1);
-                Enqueue(StampRoutine(i, letter));
+                int got = n - lastLetters[i];
+                if (i < LetterTrackerUI.Held.Length) { LetterTrackerUI.Held[i] += got; LetterTrackerUI.HeldAt[i] = Time.unscaledTime; }   // stays grey until the slam
+                LetterTrackerUI.Instance?.UpdateLetters();
+                Enqueue(StampRoutine(i, letter, got));
                 if (ps[i].isEliminated) { if (i > 0) Say(i, Pick(OutLines)); }
                 else if (i > 0) Say(i, n == 4 ? Pick(OnELines) : Pick(LetterLines));
                 else if (Random.value < taunt) { int t = RandomAI(); if (t > 0) Say(t, Pick(TauntLines)); }
@@ -393,10 +396,18 @@ public class TableJuice : MonoBehaviour
     }
 
     // ── letter stamp ─────────────────────────────────────────────
-    IEnumerator StampRoutine(int i, string letter)
+    // the stamp just landed (or couldn't be shown): fill the letter in on the tracker now
+    void Reveal(int i, int got)
+    {
+        if (i < 0 || i >= LetterTrackerUI.Held.Length) return;
+        LetterTrackerUI.Held[i] = Mathf.Max(0, LetterTrackerUI.Held[i] - got);
+        LetterTrackerUI.Instance?.UpdateLetters();
+    }
+
+    IEnumerator StampRoutine(int i, string letter, int got = 1)
     {
         TMP_Text letters = LettersOf(i);
-        if (letters == null) yield break;
+        if (letters == null) { Reveal(i, got); yield break; }
         var plate = letters.transform.parent as RectTransform;
 
         var go = new GameObject("Stamp", typeof(RectTransform), typeof(Image));
@@ -418,8 +429,44 @@ public class TableJuice : MonoBehaviour
 
         SoundManager.Instance?.PlayCardPlayed();
         yield return Scale(rt, 3.2f, 1f, 0.16f);                 // slam
+        Reveal(i, got);                                          // letter fills in as the stamp hits
         if (plate != null) StartCoroutine(Shake(plate, 18f, 0.35f));
         float t = 0; while (t < 1.1f) { t += Time.unscaledDeltaTime; yield return null; }   // stays up longer (was 0.55s)
+        yield return Fade(go, 0.3f);
+        Destroy(go);
+    }
+
+    // ── SKIPPED! stamp (Granny Crossing / Skip Turn) ─────────────
+    /// <summary>Slams a SKIPPED! stamp on this player's plate so a lost turn is easy to see.</summary>
+    public void ShowSkipped(int playerIndex)
+    {
+        if (!isActiveAndEnabled) return;
+        StartCoroutine(SkipRoutine(playerIndex));
+    }
+
+    IEnumerator SkipRoutine(int i)
+    {
+        TMP_Text letters = LettersOf(i);
+        if (letters == null) yield break;
+        var plate = letters.transform.parent as RectTransform;
+
+        var go = new GameObject("SkipStamp", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(transform, false);
+        var img = go.GetComponent<Image>();
+        img.sprite = tile; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 0.125f;
+        img.color = new Color(0.89f, 0.23f, 0.31f);             // stop-sign red
+        img.raycastTarget = false;
+        MakeText(go.transform, "SKIPPED!", 64, Color.white);
+        var rt = (RectTransform)go.transform;
+        rt.sizeDelta = new Vector2(330, 96);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = transform.InverseTransformPoint(plate != null ? plate.position : letters.transform.position);
+        rt.localRotation = Quaternion.Euler(0, 0, Random.Range(-8f, 8f));
+
+        SoundManager.Instance?.PlayPlayerBlocked();             // the skid-to-a-stop sound
+        yield return Scale(rt, 3.0f, 1f, 0.16f);                 // slam
+        if (plate != null) StartCoroutine(Shake(plate, 18f, 0.35f));
+        float t = 0; while (t < 1.1f) { t += Time.unscaledDeltaTime; yield return null; }
         yield return Fade(go, 0.3f);
         Destroy(go);
     }

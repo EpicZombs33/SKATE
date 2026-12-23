@@ -203,15 +203,10 @@ public class TurnManager : MonoBehaviour
         switch (card.cardName)
         {
             case "Gravel":
-                // Wipeout — the next player takes a letter (no block).
-                Player victim = gameManager.GetNextActivePlayer();
-                if (victim != null)
-                {
-                    victim.GiveLetter();
-                    PlayFall(victim);
-                    if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
-                }
-                Announce(player, card, "the next skater hits the gravel and takes a letter!");
+                // Wipeout — the next player takes a letter (no block). It lands when this turn
+                // ENDS (GameManager.EndTurn -> ApplyPendingGravel), not the moment it's played.
+                gravelPending = true;
+                Announce(player, card, "the next skater hits the gravel when this turn ends!");
                 return;
 
             case "Granny Crossing":
@@ -223,7 +218,11 @@ public class TurnManager : MonoBehaviour
                 return;
 
             case "Grocery Cart":
-                blockCharges = 2;   // blocks the NEXT TWO players
+                // blocks the NEXT TWO players, but never more than the opponents still in
+                // (in 1v1 a second charge used to land back on whoever played it)
+                int others = 0;
+                foreach (Player p in gameManager.players) if (p != player && !p.isEliminated) others++;
+                blockCharges = Mathf.Clamp(others, 1, 2);
                 break;
 
             default:                // Work Zone, Police
@@ -400,6 +399,21 @@ public class TurnManager : MonoBehaviour
     }
 
     public bool IsNextPlayerBlocked() => blockCharges > 0;
+
+    bool gravelPending;
+
+    /// <summary>Gravel played this turn: the next skater wipes out and takes a letter now that the turn is over.</summary>
+    public void ApplyPendingGravel()
+    {
+        if (!gravelPending) return;
+        gravelPending = false;
+        Player victim = gameManager.GetNextActivePlayer();
+        if (victim == null) return;
+        victim.GiveLetter();
+        PlayFall(victim);
+        if (UIManager.Instance != null) UIManager.Instance.UpdateStatus(victim.playerName + " hit the gravel and takes a letter!");
+        if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
+    }
     public string GetLastObstacle() => lastObstaclePlayed;
 
     /// <summary>Fully clear the block (used when a block is countered/cancelled).</summary>

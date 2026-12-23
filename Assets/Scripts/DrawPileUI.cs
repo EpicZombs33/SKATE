@@ -131,7 +131,7 @@ public class DrawPileUI : MonoBehaviour
             }
             if (hm.CanStillPlaySomething() && !hm.ConsumeDrawArm())
             {
-                UIManager.Instance.UpdateStatus("You can still play a card. Drawing ends your plays this turn. Tap the pile again to draw.");
+                UIManager.Instance.UpdateStatus("Drawing ends your plays. Tap again to draw.");
                 return;
             }
             hm.BeginDrawPhase();

@@ -273,6 +273,9 @@ public class GameManager : MonoBehaviour
             }
         }
 
+        // Gravel played this turn lands on the next skater now
+        if (!gameOver) turnManager.ApplyPendingGravel();
+
         if (LetterTrackerUI.Instance != null) LetterTrackerUI.Instance.UpdateLetters();
         if (AIHandUI.Instance != null)        AIHandUI.Instance.RefreshAIHands();
 
@@ -332,11 +335,14 @@ public class GameManager : MonoBehaviour
         }
         while (players[currentPlayerIndex].isEliminated);
 
-        // Skip Turn power-up: jump past the next active player(s)
+        // Skip Turn power-up / Granny Crossing: jump past the next active player(s)
+        string skippedName = null;
         while (skipNextCount > 0 && GetActivePlayers().Count > 1)
         {
             skipNextCount--;
             Debug.Log("Skip power-up: " + GetCurrentPlayer().playerName + " loses a turn.");
+            skippedName = GetCurrentPlayer().playerName;
+            if (TableJuice.Instance != null) TableJuice.Instance.ShowSkipped(currentPlayerIndex);   // SKIPPED! stamp on their plate
             int safety = 0;
             do
             {
@@ -369,7 +375,10 @@ public class GameManager : MonoBehaviour
 
         // Walking into an active obstacle — show this player hitting it
         if (turnManager.IsNextPlayerBlocked() && TrickAnimationUI.Instance != null)
+        {
             TrickAnimationUI.Instance.PlayEvent("hit obstacle", current.playerName.ToUpper() + "\nBLOCKED!");
+            SoundManager.Instance?.PlayPlayerBlocked();
+        }
 
         if (current.isAI)
         {
@@ -378,7 +387,12 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            if (UIManager.Instance != null) UIManager.Instance.SetPlayerTurn(true);
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.SetPlayerTurn(true);
+                if (skippedName != null)
+                    UIManager.Instance.UpdateStatus(skippedName + " loses a turn! Your turn again.");
+            }
         }
 
         CheckWinCondition();
@@ -520,6 +534,18 @@ public class GameManager : MonoBehaviour
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
+
+            // you didn't win: your skater sits down, bummed
+            if (winnerP != players[0] && PixelSkaterAnims.Has("lose"))
+            {
+                TrickAnimationUI.Instance.PlayEvent("lose", players[0].playerName.ToUpper() + "\nGAME OVER");
+                waited = 0f;
+                while (TrickAnimationUI.Instance.IsPlaying && waited < 4f)
+                {
+                    waited += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
         }
 
         FeedbackManager.Instance?.Win();
@@ -581,6 +607,7 @@ public class GameManager : MonoBehaviour
 
         // Profile: XP for the match, level-up rewards and LEVEL UP! banners.
         PlayerProfile.MatchXp mx = PlayerProfile.OnMatchEnd(winnerP == players[0], newTourStars);
+        DailyManager.Instance?.OnGamePlayed();
         XpResultsUI.Show(mx);
         ImpossibleUnlock.CheckEarned();   // banner the first time Level 15 + 10 Hard wins are reached       // "LEVEL 3   +125 XP" + filling bar under the token pill
     }

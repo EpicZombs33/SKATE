@@ -92,6 +92,13 @@ public class AchievementManager : MonoBehaviour
         new AchievementDef("bail_magnet",        "Bail Magnet",       "Bail 10 times"),
         new AchievementDef("gotcha",             "Gotcha",            "An opponent bails on a trick you set"),
         new AchievementDef("waxed",              "Waxed",             "Use Board Wax"),
+        // 1.0.0: Ollie Run, leaderboard, new tricks
+        new AchievementDef("beach_bum",          "Beach Bum",         "Clear an Ollie Run beach level"),
+        new AchievementDef("snow_day",           "Snow Day",          "Clear an Ollie Run snow level"),
+        new AchievementDef("world_tour",         "World Tour",        "Clear all 20 Ollie Run levels"),
+        new AchievementDef("long_haul",          "Long Haul",         "Ride 500 m in Ollie Run Endless"),
+        new AchievementDef("on_the_board",       "On the Board",      "Post a score to the Ollie Run leaderboard"),
+        new AchievementDef("new_school",         "New School",        "Land a Varial Flip, 360 Flip, Hardflip, Boardslide and Smith Grind"),
     };
 
     static Dictionary<string, AchievementDef> _byId;
@@ -252,7 +259,12 @@ public class AchievementManager : MonoBehaviour
             Unlock("win_impossible");
 
         // Daily mission hook
-        DailyManager.Instance?.OnWin();
+        bool hardWin  = GameSettings.Difficulty == Difficulty.Hard || GameSettings.Difficulty == Difficulty.Impossible;
+        bool cleanWin = GameManager.Instance != null && GameManager.Instance.players.Count > 0 &&
+                        GameManager.Instance.players[0].lettersObtained.Count == 0;
+        DailyManager.Instance?.OnWin(hardWin, cleanWin);
+        HolidayEvent.OnWin();
+        RatePrompt.OnWin();
     }
 
     // ── External hooks ─────────────────────────────────────────────
@@ -307,6 +319,7 @@ public class AchievementManager : MonoBehaviour
                     if (bails >= 10) Unlock("bail_magnet");
                     break;
                 }
+                if (tmLand != null) DailyManager.Instance?.OnTrickLanded(tmLand.LastTrickName);
                 int streak = PlayerPrefs.GetInt(STAT_LAND_STREAK, 0) + 1;
                 PlayerPrefs.SetInt(STAT_LAND_STREAK, streak);
                 if (streak >= 10) Unlock("locked_in");
@@ -316,6 +329,14 @@ public class AchievementManager : MonoBehaviour
                     int pros = PlayerPrefs.GetInt(STAT_PRO_LANDS, 0) + 1;
                     PlayerPrefs.SetInt(STAT_PRO_LANDS, pros);
                     if (pros >= 10) Unlock("pro_skater");
+                }
+                // New School: land each of the 5 new pro tricks once (ever)
+                if (tmLand != null && DeckManager.ProTricks.Contains(tmLand.LastTrickName))
+                {
+                    PlayerPrefs.SetInt("ns_" + tmLand.LastTrickName, 1);
+                    int got = 0;
+                    foreach (string t in DeckManager.ProTricks) if (PlayerPrefs.GetInt("ns_" + t, 0) == 1) got++;
+                    if (got >= DeckManager.ProTricks.Count) Unlock("new_school");
                 }
 
                 Unlock("first_trick");
@@ -474,7 +495,10 @@ public class AchievementManager : MonoBehaviour
 
     // ── Internal unlock ───────────────────────────────────────────
 
-    void Unlock(string id)
+    /// <summary>Unlock from outside a match (Ollie Run, leaderboard). Same toast + reward.</summary>
+    public static void Grant(string id) => Unlock(id);
+
+    static void Unlock(string id)
     {
         string key = "ach_" + id;
         if (PlayerPrefs.GetInt(key, 0) == 1) return;
@@ -497,13 +521,13 @@ public class AchievementManager : MonoBehaviour
     // Tokens for each achievement: easy 5, medium 10, hard 25 (about 490 total for all of them).
     static readonly HashSet<string> HardOnes = new HashSet<string> {
         "skate_legend", "hall_of_fame", "ghost_mode", "impossible_dream", "the_grind",
-        "win_impossible", "dedicated", "daily_streak_7" };
+        "win_impossible", "dedicated", "daily_streak_7", "world_tour", "new_school" };
     static readonly HashSet<string> MediumOnes = new HashSet<string> {
         "hat_trick", "untouchable", "just_barely", "comeback_kid", "speed_skater", "last_resort",
         "never_blocked", "jack_of_all_tricks", "the_impossible", "trick_master", "copycat", "blocker",
         "the_enforcer", "recovery_pro", "close_call", "never_give_up", "smooth_criminal", "safe_keeper",
         "veteran", "powerup_10", "win_hard", "missions_5", "wildcard_3", "swap_3",
-        "locked_in", "pro_skater", "clutch" };
+        "locked_in", "pro_skater", "clutch", "snow_day", "long_haul" };
 
     public static int RewardFor(string id)
     {

@@ -1,0 +1,21 @@
+SKATE is the skateboarding game of S.K.A.T.E. turned into a card game.
+
+Take on up to 3 computer skaters. When someone sets a trick, you have to match it with a trick card from your hand. Miss it and you take a letter. Spell S-K-A-T-E and you're out. The last skater rolling wins.
+
+It's not just about having the right trick. Drop obstacles to block the next player, play Recovery cards to win back a letter, and pull out Special cards to flip a match around. Every trick has a chance to land, so even a good hand can bail.
+
+WHAT'S IN IT
+- Matches against 1, 2 or 3 computer skaters, each with their own look and deck
+- Tour mode with levels to beat and rewards to earn
+- Power-ups like Extra Draw, Peek, Skip Turn, Letter Shield and Board Wax
+- Ollie Run, a side-scrolling mini game where you skate as your own skater: kickflip, grind rails, grab power-ups and coin magnets across 20 levels in the city, beach, snow and desert
+- Endless mode, a Daily Run with the same course for everyone, and a leaderboard to see how far you can go
+- Daily challenges that give tokens and XP
+- Achievements with their own badges to unlock
+- A shop full of decks, wheels, trucks, outfits, hats, card backs and tables
+- Loot boxes with random cosmetics inside
+- Hand-made pixel art and animations for every trick
+
+You don't need to know how to skate to play. If you do skate, you'll recognize the tricks, from ollies and kickflips to 50-50s and Impossibles.
+
+Made by an indie developer. If you run into a bug or have an idea, leave a review or send me an email. I read all of it.

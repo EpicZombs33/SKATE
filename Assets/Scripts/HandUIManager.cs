@@ -332,22 +332,22 @@ public class HandUIManager : MonoBehaviour
     {
         int need = Mathf.Max(0, humanPlayer.hand.maxHandSize - humanPlayer.hand.hand.Count);
         bool mustDraw = need > 0 && GameManager.Instance.DrawPileCount > 0;
-        string drawLine = "draw " + need + " card" + (need > 1 ? "s" : "") + " before ending your turn.";
+        string drawLine = "draw " + need + ".";
 
         // Still have to answer an active trick?
         CardData lastTrick = GameManager.Instance.turnManager.GetLastTrickPlayed();
         if (lastTrick != null && !mainCardPlayedThisTurn && !letterTakenThisTurn)
-            return "Match the " + lastTrick.cardName + " with a card that glows green, or take a letter" + (mustDraw ? ", then " + drawLine : ".");
+            return "Match the " + lastTrick.cardName + " or take a letter" + (mustDraw ? ", then " + drawLine : ".");
 
         var opts = new List<string>();
         if (mainAvailable)     opts.Add("a card");
         if (recoveryAvailable) opts.Add("a Recovery");
-        string optional = opts.Count > 0 ? "Play " + string.Join(" or ", opts) + " if you want" : null;
+        string optional = opts.Count > 0 ? "Play " + string.Join(" or ", opts) : null;
 
         if (mustDraw)
             return optional != null ? optional + ", then " + drawLine
                                     : char.ToUpper(drawLine[0]) + drawLine.Substring(1);
-        return optional != null ? optional + ", or click End Turn." : "Click End Turn when ready.";
+        return optional != null ? optional + ", or tap End Turn." : "Tap End Turn when ready.";
     }
 
     // True if any Recovery card in hand could be played right now.
@@ -397,7 +397,7 @@ public class HandUIManager : MonoBehaviour
         if (drawPhaseStarted)
         {
             SoundManager.Instance?.PlayCardDenied();
-            UIManager.Instance.UpdateStatus("You started drawing, so your plays are done this turn. Finish drawing and click End Turn.");
+            UIManager.Instance.UpdateStatus("You're drawing now. Finish, then tap End Turn.");
             return false;
         }
 
@@ -427,10 +427,11 @@ public class HandUIManager : MonoBehaviour
                 SoundManager.Instance?.PlayCardDenied();
                 string trick = card.requiredTrickCard ?? "";
                 string an = trick.Length > 0 && "AEIOUaeiou".IndexOf(trick[0]) >= 0 ? "an " : "a ";
-                UIManager.Instance.UpdateStatus("You need " + an + trick + " card in your hand to use this (Wildcards don't count).");
+                UIManager.Instance.UpdateStatus("Needs " + an + trick + " in your hand (not a Wildcard).");
                 return false;
             }
 
+            CardDisplay.PlayOwner = 0;                     // your card: show your skater on the pile
             if (CardAnimator.Instance != null)
                 CardAnimator.Instance.PlayCard(card, cardWorldPos);
 
@@ -495,7 +496,7 @@ public class HandUIManager : MonoBehaviour
             if (!matchesTrick)
             {
                 SoundManager.Instance?.PlayCardDenied();
-                UIManager.Instance.UpdateStatus("Can't play that now. Only cards that glow green can be played, or take a letter!");
+                UIManager.Instance.UpdateStatus("Only green cards can be played, or take a letter.");
                 return false;
             }
         }
@@ -559,6 +560,7 @@ public class HandUIManager : MonoBehaviour
                              card.cardType == CardType.Trick &&
                              TurnManager.TricksMatch(card.cardName, lastTrick.cardName);
 
+        CardDisplay.PlayOwner = 0;                         // your card: show your skater on the pile
         if (CardAnimator.Instance != null)
             CardAnimator.Instance.PlayCard(card, cardWorldPos);
 
@@ -566,7 +568,7 @@ public class HandUIManager : MonoBehaviour
         {
             string trickName = !string.IsNullOrEmpty(wildChoice) ? wildChoice
                              : (card.cardName == "Wildcard" && lastTrick != null ? lastTrick.cardName : card.cardName);
-            SoundManager.Instance?.PlayTrickSound(trickName);
+            SoundManager.Instance?.QueueTrickSound(trickName);   // plays when the board pops in the animation
             if (TrickAnimationUI.Instance != null)      // a Wildcard match animates the trick it matched
                 TrickAnimationUI.Instance.PlayTrickAnimation(trickName, humanPlayer.playerName);
         }

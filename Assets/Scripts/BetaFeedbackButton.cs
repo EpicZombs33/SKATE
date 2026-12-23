@@ -16,7 +16,7 @@ using TMPro;
 /// </summary>
 public class BetaFeedbackButton : MonoBehaviour
 {
-    public const bool ShowButton = true;                      // false for the public launch
+    public const bool ShowButton = false;                      // false for the public launch
     public const string Email = "durfeesgamingdev@gmail.com";
     public const string FormUrl = "";                         // optional Google Form link
     public const bool FloatingButton = false;                 // old code-made button (replaced by the scene button)

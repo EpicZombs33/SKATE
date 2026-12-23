@@ -92,6 +92,28 @@ public static class PlayerProfile
         PlayerPrefs.Save();
     }
 
+    /// <summary>Extra XP outside a match (daily missions, Ollie Run). Pays level-ups like a match does.</summary>
+    public static void AddXp(int xp, string reason)
+    {
+        if (xp <= 0) return;
+        int level = Level, cur = Xp + xp;
+        while (cur >= XpToNext(level))
+        {
+            cur -= XpToNext(level);
+            level++;
+            Economy.Add(TokensPerLevel);
+            bool box = level % LootBoxEvery == 0;
+            if (box) LootBoxManager.AddFreeBox(1);
+            AchievementToast.Show("Level " + level,
+                                  "+" + xp + " XP" + (reason != null ? " from " + reason : "") + (box ? "\nBonus: free Loot Box" : ""),
+                                  TokensPerLevel, "LEVEL UP!");
+        }
+        PlayerPrefs.SetInt(KeyLevel, level);
+        PlayerPrefs.SetInt(KeyXp, cur);
+        PlayerPrefs.Save();
+        OnChanged?.Invoke();
+    }
+
     /// <summary>What a match gave, for the XP row on the results screen.</summary>
     public struct MatchXp { public int gained, levelBefore, xpBefore, levelAfter, xpAfter; }
 

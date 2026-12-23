@@ -207,7 +207,7 @@ public class TutorialManager : MonoBehaviour
             {
                 case 0:   // welcome
                     if (yourTurn && !animating && handReady)
-                        Show("WELCOME TO SKATE!", "Miss a trick, get a letter. Spell S-K-A-T-E and you're out!",
+                        Show("WELCOME TO SKATE!", "Play a trick card. The next skater has to play the same trick or take a letter. Spell S-K-A-T-E and you're out!",
                              true, new[] { Seat(), YouPlate() }, null);
                     break;
                 case 1:   // hold a card
@@ -278,6 +278,7 @@ public class TutorialManager : MonoBehaviour
         if (you.lettersObtained.Count >= 4 && !you.isEliminated && TryTip("one", "YOU'RE ON E!", "One more letter and you're out!", YouPlate())) return;
         if (you.lettersObtained.Count >= 1 && TryTip("letter", "YOU GOT A LETTER!", "Spell S-K-A-T-E and you're out", YouPlate())) return;
         if (!yourTurn || !handReady) return;
+        if (TryTip("hold", "HOLD A CARD TO READ IT", "Keep your finger on any card to see it big", HandRect())) return;
         if (HasCard(you, "Police") && TryTip("police", "POLICE CARDS BLOCK THE NEXT PLAYER!", "Break the Law cancels them", HandRect())) return;
         if (HasPowerUps() && TryTip("powerups", "YOU HAVE POWER-UPS!", "Tap POWER-UPS to use them", Find("PowerUpBar"))) return;
     }
@@ -491,7 +492,7 @@ public class TutorialManager : MonoBehaviour
         var go = Instantiate(hm.cardPrefab, root);
         go.name = "_TutorialGhost";
         var gd = go.GetComponent<CardDisplay>();
-        if (gd != null && srcDisplay != null) gd.SetCard(srcDisplay.GetCardData());
+        if (gd != null && srcDisplay != null) gd.SetCard(srcDisplay.GetCardData(), srcDisplay.OwnerIndex);
         foreach (var g in go.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;   // never block a real drop
         foreach (var b in go.GetComponentsInChildren<Selectable>(true)) b.enabled = false;
         var cg = go.GetComponent<CanvasGroup>(); if (cg == null) cg = go.AddComponent<CanvasGroup>();

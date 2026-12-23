@@ -133,6 +133,13 @@ public class AchievementListUI : MonoBehaviour
             SetChild(row, "Desc",   def.desc,  got);
             SetChild(row, "Status", got ? "UNLOCKED" : "LOCKED", got);
             StyleRow(row, got);
+            Sprite badge = Resources.Load<Sprite>("Badges/" + def.id + (got ? "" : "_locked"));   // per-achievement medal
+            Transform medalT = row.transform.Find("Medal");
+            if (badge != null && medalT != null)
+            {
+                Image mi = medalT.GetComponent<Image>();
+                if (mi != null) { mi.sprite = badge; mi.preserveAspect = true; mi.color = Color.white; }
+            }
         }
 
         if (headerText != null)

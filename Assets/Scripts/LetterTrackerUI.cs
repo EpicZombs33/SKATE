@@ -39,9 +39,26 @@ public class LetterTrackerUI : MonoBehaviour
     [Tooltip("Your own avatar picture in your seat (bottom left)")]
     public UnityEngine.UI.Image playerAvatarImage;
 
+    // Letters per seat that were just taken but whose stamp hasn't slammed down yet (TableJuice).
+    // They stay grey until the slam, so the tracker doesn't give it away early.
+    public static readonly int[] Held = new int[4];
+    public static readonly float[] HeldAt = new float[4];
+
     void Awake()
     {
         Instance = this;
+        for (int i = 0; i < Held.Length; i++) Held[i] = 0;
+    }
+
+    // safety net: if a stamp never gets to play, fill the letter in anyway after a few seconds
+    void Update()
+    {
+        bool busy = TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.IsPlaying;
+        bool over = GameManager.Instance != null && GameManager.Instance.gameOver;
+        bool changed = false;
+        for (int i = 0; i < Held.Length; i++)
+            if (Held[i] > 0 && (over || (!busy && Time.unscaledTime - HeldAt[i] > 8f))) { Held[i] = 0; changed = true; }
+        if (changed) UpdateLetters();
     }
 
     /// <summary>
@@ -98,11 +115,16 @@ public class LetterTrackerUI : MonoBehaviour
         string[] letters = { "S", "K", "A", "T", "E" };
         string display = "";
 
-        string earned = EarnedHex(player.isEliminated);
+        int seat = GameManager.Instance != null ? GameManager.Instance.players.IndexOf(player) : -1;
+        bool over = GameManager.Instance != null && GameManager.Instance.gameOver;   // match over: show every letter now
+        int held = !over && seat >= 0 && seat < Held.Length ? Held[seat] : 0;
+        int shown = Mathf.Max(0, player.lettersObtained.Count - held);
+        bool outNow = player.isEliminated && held == 0;
+        string earned = EarnedHex(outNow);
 
         for (int i = 0; i < 5; i++)
         {
-            if (i < player.lettersObtained.Count)
+            if (i < shown)
             {
                 // Earned letter — colored by the equipped tracker skin (dimmer if eliminated)
                 display += "<color=" + earned + "><b>" + letters[i] + "</b></color> ";
@@ -110,13 +132,13 @@ public class LetterTrackerUI : MonoBehaviour
             else
             {
                 // Not earned yet — the letter in dim grey, so you can read S K A T E at a glance
-                string color = player.isEliminated ? "#3A3D48" : "#5F6475";
+                string color = outNow ? "#3A3D48" : "#5F6475";
                 display += "<color=" + color + "><b>" + letters[i] + "</b></color> ";
             }
         }
 
         // Tag eliminated players so it's obvious at a glance
-        if (player.isEliminated)
+        if (outNow)
             display += "<size=60%><color=" + EarnedHex(true) + "> OUT</color></size>";
 
         return display.TrimEnd();

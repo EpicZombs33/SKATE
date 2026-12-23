@@ -45,6 +45,9 @@ public class TrickAnimationUI : MonoBehaviour
 
     // True while any animation (trick or reaction) is on screen — used to gate turn advancement
     public bool IsPlaying { get; private set; }
+    /// <summary>A pixel trick is playing and hasn't reached its pop frame yet (SoundManager waits for it).</summary>
+    public bool PopPending { get; private set; }
+    int nextPop = -1;
 
     [Header("UI References")]
     public Image    characterImage;
@@ -412,15 +415,54 @@ public class TrickAnimationUI : MonoBehaviour
         return string.Join(" ", parts);
     }
 
+    // ═════════════════ pixel skaters (Resources/PixelSkaters) ═════════════════
+    // The skater whose turn it is does the trick, on their own board. Falls back to the
+    // old clips if a sheet is missing.
+    bool pixelMode;
+    bool origPreserveSet, origPreserve;
+
+    static Player FindPlayer(string name)
+    {
+        if (GameManager.Instance == null || string.IsNullOrEmpty(name)) return null;
+        string n = name.Trim().ToUpper();
+        foreach (Player p in GameManager.Instance.players)
+            if (p != null && p.playerName != null && p.playerName.Trim().ToUpper() == n) return p;
+        return null;
+    }
+
+    static Sprite[] PixelFrames(string anim, string playerName)
+    {
+        Player p = FindPlayer(playerName);
+        if (p == null) return null;
+        Sprite[] f = PixelSkaterAnims.Get(p.avatarIndex, anim, !p.isAI);
+        return f != null && f.Length > 0 ? f : null;
+    }
+
     public void PlayTrickAnimation(string trickName, string playerName)
     {
+        Sprite[] px = PixelFrames(trickName, playerName);
+        if (px != null)
+        {
+            nextFx = Fx.Landed;
+            nextPartsFolder = null;
+            nextGrind = trickName.ToLower().Contains("grind") || (trickName == "Noseslide" || trickName == "Boardslide");
+            pixelMode = true;
+            RestoreStatus();
+            StopAllCoroutines();
+            nextPop = PixelSkaterAnims.PopFrame(trickName);
+            PopPending = nextPop >= 0;
+            StartCoroutine(RunFrames(px, playerName.ToUpper() + "\n" + trickName.ToUpper() + "!", PixelSkaterAnims.Fps, preDelay));
+            return;
+        }
+        pixelMode = false;
+
         TrickAnimEntry entry = FindEntry(trickName);
         if (entry == null || entry.frames == null || entry.frames.Length == 0) return;
 
         string label = playerName.ToUpper() + "\n" + entry.trickName.ToUpper() + "!";
         nextFx = Fx.Landed;                       // a trick animation only plays for a landed trick
         nextPartsFolder = entry.folder;
-        nextGrind = trickName.ToLower().Contains("grind") || trickName == "Noseslide";   // 50-50, 5-0, Nosegrind, Noseslide
+        nextGrind = trickName.ToLower().Contains("grind") || (trickName == "Noseslide" || trickName == "Boardslide");   // 50-50, 5-0, Nosegrind, Noseslide
         RestoreStatus();
         StopAllCoroutines();
         StartCoroutine(RunFrames(entry.frames, label, entry.fps, preDelay,
@@ -433,6 +475,23 @@ public class TrickAnimationUI : MonoBehaviour
     /// </summary>
     public void PlayEvent(string folderName, string label, float pre = 0.1f)
     {
+        string who = label ?? "";
+        int nlw = who.IndexOf('\n');
+        if (nlw >= 0) who = who.Substring(0, nlw);
+        Sprite[] px = PixelFrames(folderName, who);
+        if (px != null)
+        {
+            nextFx = label != null && label.Contains("BAILED") ? Fx.Bailed : Fx.None;
+            nextGrind = false;
+            nextPartsFolder = null;
+            pixelMode = true;
+            RestoreStatus();
+            StopAllCoroutines();
+            StartCoroutine(RunFrames(px, label, PixelSkaterAnims.Fps, pre));
+            return;
+        }
+        pixelMode = false;
+
         Sprite[] frames = GetEventFrames(folderName);
         if (frames == null || frames.Length == 0) return;
 
@@ -475,6 +534,8 @@ public class TrickAnimationUI : MonoBehaviour
         IsPlaying = true;
         playStartedAt = Time.unscaledTime;
         canvasGroup.blocksRaycasts = false;
+        int popAt = nextPop; nextPop = -1;
+        if (popAt < 0 && PopPending) { PopPending = false; SoundManager.Instance?.PlayQueuedTrickSound(); }
         Fx fx = nextFx; bool grind = nextGrind;
         nextFx = Fx.None; nextGrind = false;
         ClearFx();
@@ -494,8 +555,17 @@ public class TrickAnimationUI : MonoBehaviour
 
         CenterBurst();
 
+        // Show THIS skater's first frame before fading in. The image still held the last
+        // animation's final frame (often a different skater), which flashed for the fade-in.
+        if (characterImage != null && frames != null && frames.Length > 0) characterImage.sprite = frames[0];
+        if (boardOverlayImage != null)  boardOverlayImage.enabled = false;
+        if (deckDesignImage != null)    deckDesignImage.enabled = false;
+        if (wheelsOverlayImage != null) wheelsOverlayImage.enabled = false;
+        if (wheelsTint != null) wheelsTint.enabled = false;
+        if (trucksTint != null) trucksTint.enabled = false;
+
         // red burst for bad news (BLOCKED / MISSED), orange-gold for everything else
-        bool bad = what.Contains("BLOCKED") || what.Contains("MISSED") || what.Contains("BAILED");
+        bool bad = what.Contains("BLOCKED") || what.Contains("MISSED") || what.Contains("BAILED") || what.Contains("GAME OVER");
         if (burstImage != null) burstImage.color = bad ? new Color(1f, 0.35f, 0.35f) : Color.white;
 
         // the turn message would sit under the board — hide it until the popup is gone
@@ -527,7 +597,10 @@ public class TrickAnimationUI : MonoBehaviour
         if (characterImage != null)
         {
             ShopItem skin = ShopInventory.GetEquipped(ShopCategory.Skater);
-            characterImage.color = skin != null ? skin.previewColor : Color.white;
+            characterImage.color = (skin != null && !pixelMode) ? skin.previewColor : Color.white;
+            if (!origPreserveSet) { origPreserve = characterImage.preserveAspect; origPreserveSet = true; }
+            characterImage.preserveAspect = pixelMode || origPreserve;
+            characterImage.rectTransform.localScale = pixelMode ? Vector3.one * 0.9f : Vector3.one;
         }
         if (boardOverlayImage != null)
         {
@@ -559,6 +632,7 @@ public class TrickAnimationUI : MonoBehaviour
         int sparkAt = Mathf.Max(0, Mathf.RoundToInt(frames.Length * 0.35f));   // while the board is on the rail
         foreach (Sprite frame in frames)
         {
+            if (popAt >= 0 && fi == popAt) { popAt = -1; PopPending = false; SoundManager.Instance?.PlayQueuedTrickSound(); }
             if (fx == Fx.Bailed && fi == dustAt) SpawnFx("dust", 5, new Vector2(0f, -0.38f), 2.2f, 14);
             if (fx == Fx.Landed && grind && (fi == sparkAt || fi == sparkAt + 3))
                 SpawnFx("spark", 5, new Vector2(0.06f * (fi - sparkAt), -0.3f), 1.6f, 16);
@@ -575,6 +649,7 @@ public class TrickAnimationUI : MonoBehaviour
             yield return new WaitForSecondsRealtime(frameDuration);
         }
 
+        if (PopPending) { PopPending = false; SoundManager.Instance?.PlayQueuedTrickSound(); }
         if (fx != Fx.None) SpawnStamp(fx == Fx.Landed ? "stamp_landed" : "stamp_bailed");
         yield return new WaitForSecondsRealtime(Mathf.Max(holdAfterAnimation, MinHold) + (fx != Fx.None ? 0.45f : 0f));
 

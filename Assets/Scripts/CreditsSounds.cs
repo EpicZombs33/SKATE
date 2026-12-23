@@ -17,6 +17,14 @@ public class CreditsSounds : MonoBehaviour
         "SoundBiterSFX - freesound.org (CC BY 4.0)",
     };
 
+    // Closed-test testers who asked to be credited (SPECIAL THANKS). One name per line.
+    static readonly string[] Thanks =
+    {
+        "Evan Wilcher",
+        "EnigmaDox",
+        "Jesse Ball",
+    };
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -40,9 +48,9 @@ public class CreditsSounds : MonoBehaviour
         RectTransform thanks = card.Find("Thanks") as RectTransform;
         if (head3 == null || name3 == null || thanks == null) return;
 
-        // Logo 240 -> 160 tall (keeps its shape), everything below moves up 80.
-        const float shrink = 80f;
-        if (logo != null) logo.sizeDelta = new Vector2(logo.sizeDelta.x * 160f / 240f, 160f);
+        // Logo 240 -> 120 tall (keeps its shape), everything below moves up 120 to make room.
+        const float shrink = 120f;
+        if (logo != null) logo.sizeDelta = new Vector2(logo.sizeDelta.x * 120f / 240f, 120f);
         foreach (string n in new[] { "Head1", "Name1", "Head2", "Name2", "Head3", "Name3" })
         {
             var r = card.Find(n) as RectTransform;
@@ -69,10 +77,35 @@ public class CreditsSounds : MonoBehaviour
             nt.fontSizeMax = nt.fontSize > 0 ? nt.fontSize : 36f;
         }
 
+        // SPECIAL THANKS under it, same style
+        RectTransform last = name4;
+        if (Thanks.Length > 0)
+        {
+            var head5 = Instantiate(head3.gameObject, card).GetComponent<RectTransform>();
+            head5.name = "Head5";
+            head5.anchoredPosition = head4.anchoredPosition + new Vector2(0f, step);
+            var h5 = head5.GetComponent<TMP_Text>();
+            if (h5 != null) h5.text = "SPECIAL THANKS";
+            var name5 = Instantiate(name3.gameObject, card).GetComponent<RectTransform>();
+            name5.name = "Name5";
+            name5.anchoredPosition = name4.anchoredPosition + new Vector2(0f, step);
+            var n5 = name5.GetComponent<TMP_Text>();
+            if (n5 != null)
+            {
+                n5.text = string.Join(", ", Thanks);
+                n5.enableAutoSizing = true;
+                n5.fontSizeMin = 18f;
+                n5.fontSizeMax = n5.fontSize > 0 ? n5.fontSize : 36f;
+            }
+            last = name5;
+        }
+
         // Thanks goes under it; the card grows a little to fit.
-        thanks.anchoredPosition = new Vector2(thanks.anchoredPosition.x, name4.anchoredPosition.y - 64f);
+        thanks.anchoredPosition = new Vector2(thanks.anchoredPosition.x, last.anchoredPosition.y - 64f);
         float needed = -thanks.anchoredPosition.y + thanks.sizeDelta.y + 8f;
         if (card.sizeDelta.y < needed) card.sizeDelta = new Vector2(card.sizeDelta.x, needed);
+        // center it between the CREDITS title and the Back button so the taller card touches neither
+        card.anchoredPosition = new Vector2(card.anchoredPosition.x, 30f);
         thanks.SetAsLastSibling();
     }
 }

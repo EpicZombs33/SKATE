@@ -189,9 +189,11 @@ public class SoundManager : MonoBehaviour
     {
         switch (trick)
         {
-            case "Kickflip": case "Heelflip": case "Impossible":            return "trick_flip";
-            case "50-50 Grind": case "5-0 Grind": case "Nosegrind":         return "trick_grind";
-            case "Noseslide":                                               return "trick_slide";
+            case "Kickflip": case "Heelflip": case "Impossible":
+            case "Varial Flip": case "360 Flip": case "Hardflip":           return "trick_flip";
+            case "50-50 Grind": case "5-0 Grind": case "Nosegrind":
+            case "Smith Grind":                                             return "trick_grind";
+            case "Noseslide": case "Boardslide":                            return "trick_slide";
             default:                                                        return "trick_pop";
         }
     }
@@ -204,6 +206,35 @@ public class SoundManager : MonoBehaviour
         lastTrickGroup = TrickGroup(trick);
         AudioClip c = PickSfx(lastTrickGroup);
         if (c != null) Play(c); else PlayTrickPlayed();
+    }
+
+    // ── trick sound timed to the pop ──
+    // QueueTrickSound holds the sound; the trick animation calls PlayQueuedTrickSound on the frame
+    // the tail snaps. If no pixel animation picks it up (2 frames), it just plays right away.
+    string queuedTrick;
+    int queuedId;
+
+    public void QueueTrickSound(string trick)
+    {
+        queuedTrick = trick; queuedId++;
+        StartCoroutine(QueuedTrickFallback(queuedId));
+    }
+
+    public void PlayQueuedTrickSound()
+    {
+        if (queuedTrick == null) return;
+        string t = queuedTrick; queuedTrick = null;
+        PlayTrickSound(t);
+    }
+
+    System.Collections.IEnumerator QueuedTrickFallback(int id)
+    {
+        yield return null; yield return null;
+        float waited = 0f;
+        while (id == queuedId && queuedTrick != null && waited < 4f &&
+               TrickAnimationUI.Instance != null && TrickAnimationUI.Instance.PopPending)
+        { waited += Time.unscaledDeltaTime; yield return null; }
+        if (id == queuedId) PlayQueuedTrickSound();
     }
 
     /// <summary>LANDED!: grind landing for grinds/slides, a big landing for flips, a normal one otherwise.</summary>

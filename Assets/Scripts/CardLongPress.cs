@@ -65,7 +65,7 @@ public class CardLongPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandl
         preview.name = "_CardPreview";
 
         CardDisplay pd = preview.GetComponent<CardDisplay>();
-        if (pd != null) pd.SetCard(disp.GetCardData());
+        if (pd != null) { pd.SetCard(disp.GetCardData(), disp.OwnerIndex); AddDescription(preview, pd); }
 
         Button btn = preview.GetComponent<Button>();
         if (btn != null) btn.enabled = false;
@@ -76,9 +76,43 @@ public class CardLongPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandl
         RectTransform rt = preview.GetComponent<RectTransform>();
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, 60f);
+        rt.anchoredPosition = new Vector2(CardDisplay.FullArtLayout ? -190f : 0f, 60f);   // room for the rules box on the right
         rt.localScale = Vector3.one * 2.8f;
         preview.transform.SetAsLastSibling();
+    }
+
+    // The new cards don't print the rules on the card, so the big copy gets a rules box beside it.
+    static void AddDescription(GameObject preview, CardDisplay pd)
+    {
+        if (!CardDisplay.FullArtLayout) return;
+        string desc = pd.DescriptionText();
+        if (string.IsNullOrEmpty(desc)) return;
+        var box = new GameObject("Description", typeof(RectTransform), typeof(Image));
+        box.transform.SetParent(preview.transform, false);
+        var rt = (RectTransform)box.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(0f, 0.5f);
+        rt.anchoredPosition = new Vector2(8f, 0f);
+        rt.sizeDelta = new Vector2(130f, 96f);
+        var img = box.GetComponent<Image>();
+        img.color = new Color(0.07f, 0.08f, 0.12f, 0.95f);
+        img.raycastTarget = false;
+        var tgo = new GameObject("Text", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+        tgo.transform.SetParent(box.transform, false);
+        var trt = (RectTransform)tgo.transform;
+        trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+        trt.offsetMin = new Vector2(6f, 6f); trt.offsetMax = new Vector2(-6f, -6f);
+        var t = tgo.GetComponent<TMPro.TextMeshProUGUI>();
+        if (pd.bodyFont != null) t.font = pd.bodyFont;
+        else if (pd.cardNameText != null) t.font = pd.cardNameText.font;
+        t.text = desc;
+        t.color = Color.white;
+        t.raycastTarget = false;
+        t.enableAutoSizing = true;
+        t.fontSizeMin = 6f;
+        t.fontSizeMax = 11f;
+        t.alignment = TMPro.TextAlignmentOptions.Left;
+        t.textWrappingMode = TMPro.TextWrappingModes.Normal;
     }
 
     void HidePreview()

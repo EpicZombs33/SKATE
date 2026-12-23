@@ -31,6 +31,8 @@ public static class AINames
     /// <summary>A name for an AI with this avatar that nobody in `used` has yet.</summary>
     public static string NameFor(int avatar, ICollection<string> used)
     {
+        // named skaters always go by their own name
+        if (avatar >= 0 && avatar < Avatars.Length && Avatars[avatar] == "juicy" && !used.Contains("Juicy Jesse")) return "Juicy Jesse";
         var gendered = new List<string>();
         foreach (string n in IsGirl(avatar) ? GirlNames : GuyNames) if (!used.Contains(n)) gendered.Add(n);
         var neutral = new List<string>();
@@ -41,7 +43,7 @@ public static class AINames
     }
 
     // matches the avatar_<name>.png files in Assets/Sprites/Avatars
-    public static readonly string[] Avatars = { "beanie", "helmet", "mohawk", "snapback", "afro", "bandana", "bandanagirl", "headphones" };
+    public static readonly string[] Avatars = { "beanie", "helmet", "mohawk", "snapback", "afro", "bandana", "bandanagirl", "headphones", "juicy" };   // new skaters go on the END (saved picks are indexes)
 
     /// <summary>
     /// The picture for avatar i: from the scene's list when it has it, otherwise from

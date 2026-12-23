@@ -51,6 +51,11 @@ public static class LandingChance
             case "Noseslide":    return 87;
             case "Nosegrind":    return 86;
             case "Impossible":   return 82;
+            case "Boardslide":   return 86;
+            case "Varial Flip":  return 85;
+            case "Smith Grind":  return 83;
+            case "Hardflip":     return 81;
+            case "360 Flip":     return 80;
             default:             return 90;
         }
     }

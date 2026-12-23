@@ -100,12 +100,19 @@ public class ShopUI : MonoBehaviour
         }
 
         // cheapest first (free items lead); same price keeps the catalog order
-        foreach (ShopItem item in System.Linq.Enumerable.OrderBy(ShopCatalog.All, it => it.price))
+        // LIMITED tab (ShopCategory.Bundle): every limited-time item, bundle first
+        bool limitedTab = currentCategory == ShopCategory.Bundle;
+        foreach (ShopItem item in System.Linq.Enumerable.OrderBy(ShopCatalog.All, it => it.category == ShopCategory.Bundle ? -1 : it.price))
         {
-            if (item.category != currentCategory) continue;   // only the active tab's items
+            if (limitedTab ? !ShopCatalog.IsLimited(item) : item.category != currentCategory) continue;   // only the active tab's items
+            if (ShopCatalog.IsExclusive(item) && !ShopInventory.IsOwned(item)) continue;   // testers-only reward
+            if (item.category == ShopCategory.Bundle && !ShopBundles.Visible(item)) continue;   // limited bundle is over
+            if (ShopCatalog.IsSeasonOver(item) && !ShopInventory.IsOwned(item)) continue;        // Christmas decks after Jan 4
             GameObject row = Instantiate(entryPrefab, contentParent);
             row.SetActive(true);
             ConfigureRow(row, item);
+            if (ShopCatalog.IsLimited(item) && item.category != ShopCategory.Bundle && !ShopCatalog.IsSeasonOver(item))
+                SetText(row, "Category", ShopCatalog.CategoryName(item.category) + "  -  " + ShopCatalog.LeavesText());
         }
 
         if (contentParent is RectTransform crt)
@@ -124,6 +131,40 @@ public class ShopUI : MonoBehaviour
         if (btn == null) return;
 
         btn.onClick.RemoveAllListeners();
+
+        // ── Bundles: one buy gives every piece; price drops for pieces you already own ──
+        if (item.category == ShopCategory.Bundle)
+        {
+            int total = ShopBundles.PieceCount(item), missing = ShopBundles.Missing(item);
+            string leaves = ShopBundles.Leaves(item);
+            string sub = total + " items" + (missing < total && missing > 0 ? "  (you have " + (total - missing) + ")" : "");
+            SetText(row, "Category", (leaves != null ? leaves + "  -  " : "") + sub);
+            if (missing == 0)
+            {
+                if (btnLabel != null) btnLabel.text = "OWNED";
+                if (btnImg != null)   btnImg.color = equippedColor;
+                btn.interactable = false;
+                return;
+            }
+            int price = ShopBundles.Price(item);
+            bool afford = Economy.Coins >= price;
+            if (btnLabel != null) btnLabel.text = "BUY  " + price;
+            if (btnImg != null)   btnImg.color = afford ? buyColor : buyPoorColor;
+            btn.interactable = afford;
+            ShopItem b = item;
+            btn.onClick.AddListener(() =>
+            {
+                if (Time.unscaledTime - lastBuyClickTime < BuyClickCooldown) return;
+                lastBuyClickTime = Time.unscaledTime;
+                if (ShopBundles.Buy(b))
+                {
+                    UpdateCoinText();
+                    ShowPurchaseToast(b.displayName + " unlocked!\nEquip the pieces in their tabs.");
+                    Build();
+                }
+            });
+            return;
+        }
 
         // ── Power-ups: a stash you top up (no equip) ──
         if (item.consumable)
@@ -274,7 +315,9 @@ public class ShopUI : MonoBehaviour
         if (t == null) return;
         Image img = t.GetComponent<Image>();
         if (img == null) return;
-        Sprite art = Resources.Load<Sprite>("ShopPreviews/" + item.id);
+        // Skater tab: your own pixel skater wearing that shirt color
+        Sprite art = item.category == ShopCategory.Skater || item.category == ShopCategory.Hat ? PixelSkaterAnims.Preview(PlayerProfile.Skater, item) : null;
+        if (art == null) art = Resources.Load<Sprite>("ShopPreviews/" + item.id);
         if (art != null)
         {
             img.sprite = art;

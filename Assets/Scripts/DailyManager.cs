@@ -33,7 +33,19 @@ public class DailyManager : MonoBehaviour
         new MissionDef { id="play_obstacles", title="Blocker",      desc="Play 3 obstacle cards", goal=3, reward=25  },
         new MissionDef { id="use_powerup",    title="Power Up",     desc="Use a power-up",        goal=1, reward=20  },
         new MissionDef { id="recover",        title="Bounce Back",  desc="Recover a letter",      goal=1, reward=15  },
+        new MissionDef { id="land_kickflip",  title="Kickflip King", desc="Land 3 Kickflips",     goal=3, reward=30  },
+        new MissionDef { id="land_pro",       title="Pro Moves",    desc="Land 2 Pro tricks",     goal=2, reward=35  },
+        new MissionDef { id="land_grind",     title="Grind Time",   desc="Land 3 grinds or slides", goal=3, reward=30 },
+        new MissionDef { id="win_hard",       title="Big Leagues",  desc="Win on Hard or Impossible", goal=1, reward=50 },
+        new MissionDef { id="clean_win",      title="Flawless",     desc="Win without taking a letter", goal=1, reward=60 },
+        new MissionDef { id="use_wax",        title="Waxed Up",     desc="Use Board Wax",         goal=1, reward=20  },
+        new MissionDef { id="play_games",     title="Session",      desc="Play 3 games",          goal=3, reward=25  },
     };
+
+    // Finishing all three of today's missions pays this on top
+    public const int BonusTokens = 50, BonusXp = 50;
+    const string KEY_BONUS = "daily_bonus_claimed";
+    public bool BonusClaimed => PlayerPrefs.GetInt(KEY_BONUS, 0) == 1;
 
     const string KEY_LAST_LOGIN   = "daily_last_login";
     const string KEY_STREAK       = "daily_streak";
@@ -72,6 +84,7 @@ public class DailyManager : MonoBehaviour
             PlayerPrefs.SetString(KEY_LAST_LOGIN, today);
             PlayerPrefs.SetInt(KEY_STREAK, Streak);
             PlayerPrefs.SetInt(KEY_LOGIN_CLAIMED, 0);
+            PlayerPrefs.SetInt(KEY_BONUS, 0);
 
             LoginReward = StreakReward(Streak);
 
@@ -104,10 +117,12 @@ public class DailyManager : MonoBehaviour
 
     string[] PickMissions(string dateStr)
     {
-        int seed = dateStr.GetHashCode();
+        int seed = 0;
+        foreach (char ch in dateStr) seed = seed * 31 + ch;        // same missions all day, on every device
         var rng  = new System.Random(seed);
-        int[] idx = { 0, 1, 2, 3, 4 };
-        for (int i = 4; i > 0; i--)
+        int[] idx = new int[AllMissions.Length];
+        for (int i = 0; i < idx.Length; i++) idx[i] = i;
+        for (int i = idx.Length - 1; i > 0; i--)
         {
             int j = rng.Next(i + 1);
             int t = idx[i]; idx[i] = idx[j]; idx[j] = t;
@@ -169,8 +184,21 @@ public class DailyManager : MonoBehaviour
         if (!IsComplete(missionId) || IsClaimed(missionId)) return false;
         MissionDef def = GetDef(missionId);
         Economy.Add(def.reward);
+        PlayerProfile.AddXp(def.reward, def.title);              // missions give XP too (same amount as tokens)
         PlayerPrefs.SetInt(PRE_CLAIMED + missionId, 1);
         PlayerPrefs.Save();
+
+        // all three done today -> bonus
+        bool allClaimed = TodayMissions != null && TodayMissions.Length > 0;
+        if (allClaimed) foreach (string id in TodayMissions) if (!IsClaimed(id)) { allClaimed = false; break; }
+        if (allClaimed && !BonusClaimed)
+        {
+            PlayerPrefs.SetInt(KEY_BONUS, 1);
+            PlayerPrefs.Save();
+            Economy.Add(BonusTokens);
+            PlayerProfile.AddXp(BonusXp, null);
+            AchievementToast.Show("All 3 missions done", "+" + BonusXp + " XP bonus", BonusTokens, "DAILY BONUS!");
+        }
 
         int total = PlayerPrefs.GetInt("stat_missions_done", 0) + 1;
         PlayerPrefs.SetInt("stat_missions_done", total);
@@ -202,6 +230,22 @@ public class DailyManager : MonoBehaviour
     // ── Game event hooks ───────────────────────────────────────────
 
     public void OnWin()             => AddProgress("win_game");
+    public void OnWin(bool hardOrHarder, bool clean)
+    {
+        AddProgress("win_game");
+        if (hardOrHarder) AddProgress("win_hard");
+        if (clean)        AddProgress("clean_win");
+    }
+    public void OnTrickLanded(string trick)
+    {
+        if (string.IsNullOrEmpty(trick)) return;
+        if (trick == "Kickflip") AddProgress("land_kickflip");
+        if (LandingChance.TierOf(trick) == LandingChance.Tier.Pro) AddProgress("land_pro");
+        string t = trick.ToLower();
+        if (t.Contains("grind") || t.Contains("slide")) AddProgress("land_grind");
+    }
+    public void OnWaxUsed()         => AddProgress("use_wax");
+    public void OnGamePlayed()      => AddProgress("play_games");
     public void OnTrickPlayed()     => AddProgress("play_tricks");
     public void OnObstaclePlayed()  => AddProgress("play_obstacles");
     public void OnPowerUpUsed()     => AddProgress("use_powerup");

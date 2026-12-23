@@ -228,6 +228,7 @@ public class AIPlayer : MonoBehaviour
             turnManager.GetLastTrickPlayed() == null)
             wildChoice = ChooseWildTrick(aiPlayer);
 
+        CardDisplay.PlayOwner = GameManager.Instance.players.IndexOf(aiPlayer);   // their skater on the pile
         if (CardAnimator.Instance != null)
         {
             int idx = GameManager.Instance.players.IndexOf(aiPlayer);
@@ -240,7 +241,7 @@ public class AIPlayer : MonoBehaviour
         TableJuice.Instance?.OnAICard(aiPlayer, card);   // trash talk bubble
         if (card.cardType == CardType.Trick && !bailed)
         {
-            SoundManager.Instance?.PlayTrickSound(string.IsNullOrEmpty(turnManager.LastTrickName) ? card.cardName : turnManager.LastTrickName);
+            SoundManager.Instance?.QueueTrickSound(string.IsNullOrEmpty(turnManager.LastTrickName) ? card.cardName : turnManager.LastTrickName);
             if (TrickAnimationUI.Instance != null)      // a Wildcard match animates the trick it matched
                 TrickAnimationUI.Instance.PlayTrickAnimation(
                     string.IsNullOrEmpty(turnManager.LastTrickName) ? card.cardName : turnManager.LastTrickName, aiPlayer.playerName);

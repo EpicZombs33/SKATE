@@ -176,16 +176,20 @@ public class ProfileUI : MonoBehaviour
 
         // girls on the top row (beanie, helmet, afro, bandana girl), guys on the bottom
         // (mohawk, snapback, bandana, headphones)
-        int[] order = { 0, 1, 4, 6, 2, 3, 5, 7 };
+        // (Juicy Jesse joins the guys' row, so that row has 5)
+        int[] order = { 0, 1, 4, 6, 2, 3, 5, 7, 8 };
+        const int topCount = 4;
         for (int i = 0; i < AINames.Avatars.Length; i++) pickRings.Add(null);
         for (int slot = 0; slot < order.Length && slot < AINames.Avatars.Length; slot++)
         {
             int i = order[slot];
             int idx = i;
-            int col = slot % 4, row = slot / 4;
+            int row = slot < topCount ? 0 : 1;
+            int col = row == 0 ? slot : slot - topCount;
+            int inRow = row == 0 ? topCount : Mathf.Min(order.Length, AINames.Avatars.Length) - topCount;
             var ring = NewImage(left, "Pick" + i, Load("Tour/seat_disc"), Slate);
             Anchor(ring.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                   new Vector2((col - 1.5f) * 136f, -372f - row * 126f), new Vector2(114f, 114f));
+                   new Vector2((col - (inRow - 1) * 0.5f) * 116f, -372f - row * 120f), new Vector2(104f, 104f));
             var av = NewImage(ring.transform, "Avatar", PlayerProfile.AvatarSprite(i), Color.white);
             av.raycastTarget = false;
             av.preserveAspect = true;

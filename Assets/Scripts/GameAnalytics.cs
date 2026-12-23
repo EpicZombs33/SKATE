@@ -40,6 +40,10 @@ public static class GameAnalytics
         try
         {
             await UnityServicesBoot.Ready();      // shared with IAPManager — never init twice
+            // wait for the ad consent check (AdsManager), up to 15 s; where consent is needed
+            // and wasn't given, don't collect anything
+            for (int i = 0; i < 75 && !AdsManager.ConsentDone; i++) await System.Threading.Tasks.Task.Delay(200);
+            if (!ConsentOk()) { started = false; Debug.Log("Analytics off: no consent."); return; }
             AnalyticsService.Instance.StartDataCollection();
             Debug.Log("Analytics started.");
         }
@@ -48,6 +52,21 @@ public static class GameAnalytics
             started = false;
             Debug.LogWarning("Analytics didn't start: " + e.Message);
         }
+    }
+
+    // consent not needed here, or given
+    static bool ConsentOk()
+    {
+#if UNITY_EDITOR
+        return true;
+#else
+        try
+        {
+            var s = GoogleMobileAds.Ump.Api.ConsentInformation.ConsentStatus;
+            return s == GoogleMobileAds.Ump.Api.ConsentStatus.NotRequired || s == GoogleMobileAds.Ump.Api.ConsentStatus.Obtained;
+        }
+        catch { return false; }
+#endif
     }
 
     static bool Ready
